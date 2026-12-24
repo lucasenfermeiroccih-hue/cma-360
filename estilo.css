@@ -27,6 +27,10 @@
   --good:#5CC4A8; --warn:#E3B04B; --bad:#F2877B; --good-bg:#16302D; --warn-bg:#352C17; --bad-bg:#3A1F1C;
   --real:#4FB0AC; --proj:#8FB3CC; --est:#E3B04B; --grad:linear-gradient(135deg,#4FB0AC,#7FB0AC); color-scheme:dark}
 
+/* Gestão da Neuropsiquiatria: mesmo desenho, no azul da marca dela */
+:root[data-clinica="neuro"]{--brand:#0B5A96; --brand-hover:#084673; --deep:#243F6B; --teal:#2F6F9A; --real:#0B5A96; --proj:#5B4B8A; --grad:linear-gradient(135deg,#0B5A96 0%,#2B7DB8 100%)}
+:root[data-clinica="neuro"][data-theme="dark"]{--brand:#6DB3E6; --brand-hover:#8CC5EE; --brand-ink:#071B2A; --deep:#9DB7DD; --teal:#7DB3D3; --real:#6DB3E6; --proj:#B3A4E0; --grad:linear-gradient(135deg,#6DB3E6,#8CC5EE)}
+
 *{box-sizing:border-box} [hidden]{display:none!important}
 html,body{overflow-x:clip}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -189,21 +193,21 @@ svg text{fill:var(--muted);font:11.5px var(--f-body)}
 .ag-it.Cancelado,.ag-it.Reagendado{opacity:.55;border-left-color:var(--muted)}.ag-it.Faltou{border-left-color:var(--bad)}.ag-it.Concluído{border-left-color:var(--good)}.ag-it.Chegou,.ag-it[class*="Em"]{border-left-color:var(--warn)}
 .acard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-campo);background:var(--surface);margin-bottom:9px;box-shadow:var(--e1)}.acard dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 12px;margin:6px 0 0;font-size:13px}.acard dt{color:var(--muted);font-weight:600}.acard dd{margin:0}.acard>.pill{align-self:start}
 .ck-list label{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.ck-list input{margin-top:3px;flex:none}
-.sist{display:grid;gap:10px}.sist a,.sist button{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--e1);text-decoration:none;color:var(--fg);text-align:left;transition:translate .2s var(--saida),box-shadow .2s}
+.sist{display:grid;gap:10px}.sist+.lead{margin-top:18px}.notice+.panel,.notice+.grid{margin-top:12px}.sist a,.sist button{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--e1);text-decoration:none;color:var(--fg);text-align:left;transition:translate .2s var(--saida),box-shadow .2s}
 .sist a:hover{translate:0 -2px;box-shadow:var(--e3)}.sist img{width:48px;height:48px;border-radius:13px;flex:none}.sist b{display:block;font:700 14.5px var(--f-display)}.sist small{color:var(--muted);font-size:12.5px}
 
 /* ---------- entrada: escolha do sistema e login ---------- */
 #cmaEntrada{position:fixed;inset:0;z-index:200;overflow:auto;background:var(--bg);display:grid;place-items:center;padding:28px 18px;isolation:isolate}
 #cmaEntrada::before,#cmaEntrada::after{content:"";position:fixed;width:340px;height:340px;border-radius:99px;filter:blur(70px);opacity:.22;z-index:-1;pointer-events:none}
 #cmaEntrada::before{left:-110px;top:-110px;background:linear-gradient(90deg,#165B5A,#4E8A86,#9CB8A5)}#cmaEntrada::after{right:-110px;bottom:-110px;background:linear-gradient(135deg,#A96247,#C77B5B)}
-#cmaEntrada .esc{width:min(940px,100%);text-align:center}#cmaEntrada .esc h1{font-size:clamp(23px,4vw,31px);margin:0 0 8px}#cmaEntrada .esc>p{color:var(--muted);margin:0 0 28px;font-size:15px}
-.portas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.porta{--c:var(--brand);display:flex;flex-direction:column;align-items:center;gap:5px;padding:30px 20px 22px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--e2);text-decoration:none;color:var(--fg);text-align:center;font:400 14px/1.45 var(--f-body);cursor:pointer;transition:translate .25s var(--saida),box-shadow .25s,border-color .25s}
+#cmaEntrada .esc{width:min(760px,100%);text-align:center}#cmaEntrada .esc h1{font-size:clamp(23px,4vw,31px);margin:0 0 8px}#cmaEntrada .esc>p{color:var(--muted);margin:0 0 20px;font-size:15px}#cmaEntrada .esc h2{font:600 12.5px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;margin:22px 2px 10px}
+.portas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.porta{--c:var(--brand);display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px 20px 18px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--e2);text-decoration:none;color:var(--fg);text-align:center;font:400 14px/1.45 var(--f-body);cursor:pointer;transition:translate .25s var(--saida),box-shadow .25s,border-color .25s}
 button.porta:hover:not(:disabled){background:var(--surface)}
 .porta:hover,.porta:focus-visible{translate:0 -4px;box-shadow:var(--e4);border-color:color-mix(in srgb,var(--c) 45%,var(--line))}
-.porta img{width:92px;height:92px;border-radius:22px;box-shadow:0 14px 28px -12px color-mix(in srgb,var(--c) 70%,transparent);margin-bottom:14px}
+.porta img{width:76px;height:76px;border-radius:19px;box-shadow:0 14px 28px -12px color-mix(in srgb,var(--c) 70%,transparent);margin-bottom:10px}
 .porta b{font:700 17px/1.25 var(--f-display)}.porta span{color:var(--muted);font-size:13px;flex:1}
-.porta em{font:600 13px var(--f-body);color:var(--c);margin-top:14px;padding:7px 18px;border-radius:99px;background:color-mix(in srgb,var(--c) 10%,transparent)}
+.porta em{font:600 13px var(--f-body);color:var(--c);margin-top:10px;padding:6px 18px;border-radius:99px;background:color-mix(in srgb,var(--c) 10%,transparent)}
 #cmaEntrada .cx{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:28px 26px;width:min(400px,100%);display:grid;gap:14px;box-shadow:var(--e4)}
 #cmaEntrada .cab{display:grid;justify-items:center;text-align:center;gap:4px}#cmaEntrada .cab img{width:64px;height:64px;border-radius:17px;margin-bottom:8px;box-shadow:var(--e2)}
 #cmaEntrada .cx h1{font-size:21px;margin:0}#cmaEntrada .cx p{margin:0;color:var(--muted);font-size:13.5px}

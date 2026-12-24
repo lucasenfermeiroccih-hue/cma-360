@@ -1,9 +1,9 @@
 /*
- * Ponte do CMA 360 com o Supabase do Centro Médico Avelar.
+ * Ponte do CMA 360 com o Supabase da clínica escolhida na entrada (config.js).
  *
  * A página do painel (index.html) nasceu como artifact do Claude e fala com
  * `window.claude.use("db" | "user" | "downloads" | "assets" | "sample")`.
- * Este arquivo entrega essas mesmas peças, só que em cima do banco do Avelar:
+ * Este arquivo entrega essas mesmas peças, só que em cima do banco dela:
  *
  *   db         → tabela public.cma360_docs (uma linha por documento; colecao =
  *                caminho da coleção, ex.: "atendimentos", "auditoria/<uid>/dias").
@@ -22,11 +22,20 @@
  */
 (() => {
   "use strict";
-  const cfg = window.CMA360_CONFIG || {};
-  // Aparência: a do sistema do Avelar é clara; o tema escuro é escolha da pessoa, guardada no navegador.
+  const CLINICAS = window.CMA360_CLINICAS || {}, SISTEMAS = window.CMA360_SISTEMAS || [];
+  // Painel escolhido na entrada; vale para esta aba. ("1" = escolha guardada pela versão antiga, só do Avelar.)
+  const porta = {
+    ler() { try { const v = sessionStorage.getItem("cma-360-porta"); return v === "1" ? "avelar" : CLINICAS[v] ? v : ""; } catch (e) { return ""; } },
+    marcar(v) { try { if (v) sessionStorage.setItem("cma-360-porta", v); else sessionStorage.removeItem("cma-360-porta"); } catch (e) {} },
+  };
+  const cfg = window.CMA360_CLINICA = CLINICAS[porta.ler()] || CLINICAS.avelar;
+  document.documentElement.dataset.clinica = cfg.id;
+  // Cada painel tem banco e login próprios: trocar de clínica recarrega a página com a outra conexão.
+  window.cma360Abrir = (id) => { if (CLINICAS[id]) { porta.marcar(id); location.reload(); } };
+  // Aparência: a dos sistemas das clínicas é clara; o tema escuro é escolha da pessoa, guardada no navegador.
   try { document.documentElement.dataset.theme = localStorage.getItem("cma-360-tema") === "dark" ? "dark" : "light"; } catch (e) { document.documentElement.dataset.theme = "light"; }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: "cma360-sessao" },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: cfg.sessao },
   });
   const TABELA = "cma360_docs";
 
@@ -292,7 +301,6 @@
 
   /* ------------------------------------- entrada: escolha do sistema e login */
   // Cada clínica tem o próprio banco e o próprio login. A primeira tela só escolhe a porta.
-  const SISTEMAS = window.CMA360_SISTEMAS || [];
   function el(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; }
   let caixa = null;
   function cobrir(html, rotulo) {
@@ -301,30 +309,29 @@
     return caixa;
   }
   function tela(html) {
-    return cobrir(`<div class="cx"><div class="cab"><img src="/marca/cma360.svg" alt=""><h1>CMA 360</h1><p>Gestão do Centro Médico Avelar</p></div>${html}</div>`, "Entrar no CMA 360");
+    return cobrir(`<div class="cx"><div class="cab"><img src="${cfg.id === "avelar" ? "/marca/cma360.svg" : cfg.marca}" alt=""><h1>CMA 360</h1><p>Gestão · ${cfg.nome}</p></div>${html}</div>`, "Entrar no CMA 360");
   }
   function fecharTela() { if (caixa) { caixa.remove(); caixa = null; const app = document.getElementById("app"); if (app) app.inert = false; } }
-  const escolheu = { ler() { try { return sessionStorage.getItem("cma-360-porta") === "1"; } catch (e) { return false; } }, marcar(v) { try { if (v) sessionStorage.setItem("cma-360-porta", "1"); else sessionStorage.removeItem("cma-360-porta"); } catch (e) {} } };
   function telaEscolha() {
-    const porta = (x) => { const dentro = `<img src="${x.icone}" alt=""><b>${x.nome}</b><span>${x.texto}</span><em>Entrar</em>`; const cor = `style="--c:${x.cor}"`;
-      return x.url ? `<a class="porta" ${cor} href="${x.url}">${dentro}</a>` : `<button type="button" class="porta" ${cor} id="cmaAqui">${dentro}</button>`; };
-    const c = cobrir(`<div class="esc"><h1>Onde você quer entrar?</h1><p>Toque no ícone da clínica. Cada sistema pede o login dela.</p><div class="portas">${SISTEMAS.map(porta).join("")}</div></div>`, "Escolha o sistema");
-    c.querySelector("#cmaAqui").onclick = () => { escolheu.marcar(true); conferir(); };
+    const botao = (x) => { const dentro = `<img src="${x.icone}" alt=""><b>${x.nome}</b><span>${x.texto}</span><em>Entrar</em>`, cor = `style="--c:${x.cor}"`;
+      return x.painel ? `<button type="button" class="porta" ${cor} data-painel="${x.painel}">${dentro}</button>` : `<a class="porta" ${cor} href="${x.url}">${dentro}</a>`; };
+    const grupos = [...new Set(SISTEMAS.map((x) => x.grupo))];
+    const c = cobrir(`<div class="esc"><h1>Onde você quer entrar?</h1><p>Toque no ícone. Cada clínica pede o login dela.</p>${grupos.map((g) => `<h2>${g}</h2><div class="portas">${SISTEMAS.filter((x) => x.grupo === g).map(botao).join("")}</div>`).join("")}</div>`, "Escolha o sistema");
+    c.querySelectorAll("[data-painel]").forEach((b) => { b.onclick = () => { const id = b.dataset.painel; if (id !== cfg.id) return window.cma360Abrir(id); porta.marcar(id); conferir(); }; });
   }
 
   function telaLogin(msg) {
-    const avelar = SISTEMAS.find((x) => x.id === "avelar");
     const c = tela(`<form id="cmaF">
         <label>E-mail<input id="cmaE" type="email" autocomplete="username" placeholder="voce@email.com" required></label>
         <label>Senha<input id="cmaS" type="password" autocomplete="current-password" required></label>
         <div class="erro" id="cmaErr" role="alert"></div>
         <button class="pri" type="submit">Entrar</button>
       </form>
-      <p>Use o mesmo e-mail e senha do sistema do Centro Médico Avelar.</p>
-      <div class="liga"><button type="button" id="cmaTroca">← Trocar de sistema</button>${avelar ? `<a href="${avelar.url}/esqueci-a-senha" target="_blank" rel="noopener">Esqueci a senha</a>` : ""}</div>`);
+      <p>Use o mesmo e-mail e senha do sistema: ${cfg.nome}.</p>
+      <div class="liga"><button type="button" id="cmaTroca">← Trocar de sistema</button>${cfg.sistema ? `<a href="${cfg.sistema}/esqueci-a-senha" target="_blank" rel="noopener">Esqueci a senha</a>` : ""}</div>`);
     c.querySelector("#cmaErr").textContent = msg || "";
     c.querySelector("#cmaE").focus();
-    c.querySelector("#cmaTroca").onclick = () => { escolheu.marcar(false); telaEscolha(); };
+    c.querySelector("#cmaTroca").onclick = () => { porta.marcar(""); telaEscolha(); };
     c.querySelector("#cmaF").onsubmit = async (ev) => {
       ev.preventDefault();
       const b = c.querySelector("button[type=submit]"), volta = (t) => { b.disabled = false; b.textContent = "Entrar"; c.querySelector("#cmaErr").textContent = t; };
@@ -359,7 +366,7 @@
     c.querySelector("#cmaVolta").onclick = sair;
   }
   // scope local: sair daqui não derruba a pessoa nos outros aparelhos
-  async function sair() { escolheu.marcar(false); try { await sb.auth.signOut({ scope: "local" }); } catch (e) {} location.reload(); }
+  async function sair() { porta.marcar(""); try { await sb.auth.signOut({ scope: "local" }); } catch (e) {} location.reload(); }
   window.cma360Sair = sair;
 
   let liberado = false;
@@ -374,14 +381,14 @@
     }
     const { data: papel, error } = await sb.rpc("cma360_papel");
     if (error) return telaSemAcesso("Não foi possível conferir suas permissões. Verifique a conexão e recarregue a página.");
-    if (!papel) return telaSemAcesso("Sua conta não tem acesso ao CMA 360. O acesso é para gestores e para pessoas liberadas pela gestão. Se a clínica exige verificação em duas etapas, ative-a primeiro no sistema da clínica.");
+    if (!papel) return telaSemAcesso("Sua conta não tem acesso à gestão desta clínica. O acesso é para gestores e para pessoas liberadas pela gestão. Se a clínica exige verificação em duas etapas, ative-a primeiro no sistema da clínica.");
     fecharTela();
     if (!liberado) {
       liberado = true;
       resolverAcesso({ uid: session.user.id, papel });
     }
   }
-  function comecar() { if (escolheu.ler() || !SISTEMAS.length) conferir(); else telaEscolha(); }
+  function comecar() { if (porta.ler() || !SISTEMAS.length) conferir(); else telaEscolha(); }
   sb.auth.onAuthStateChange((evento) => { if (evento === "SIGNED_OUT" && liberado) location.reload(); });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", comecar); else comecar();
 })();

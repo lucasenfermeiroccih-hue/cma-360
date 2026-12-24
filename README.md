@@ -1,8 +1,10 @@
-# CMA 360 — Sistema Integrado de Gestão do Centro Médico Avelar
+# CMA 360 — Gestão das clínicas
 
-Painel de gestão do Centro Médico Avelar (financeiro, CMA+, marketing, agenda,
-pessoas, compras, qualidade, estratégia e relatórios), rodando fora do Claude e
-sem Lovable: é um site estático que fala direto com o Supabase do Avelar.
+Painel de gestão do Centro Médico Avelar e da Clínica Neuropsiquiatria
+(financeiro, marketing, agenda, pessoas, compras, qualidade, estratégia e
+relatórios), sem Lovable: é um site estático que fala direto com o Supabase da
+clínica escolhida na entrada. Cada clínica tem banco, login e dados próprios;
+nada é misturado.
 
 ## Como está montado
 
@@ -12,29 +14,45 @@ sem Lovable: é um site estático que fala direto com o Supabase do Avelar.
 | `estilo.css` | Design system: as mesmas cores, fontes, sombras e botões do sistema do Avelar (tema claro e escuro). |
 | `marca/`, `manifest.webmanifest` | Ícones das clínicas e do painel; permitem instalar o CMA 360 na tela inicial do celular. |
 | `cma360-ponte.js` | Liga a página ao Supabase: login, leitura e gravação dos documentos, tempo real, arquivos e downloads. Substitui o `window.claude` do Claude. |
-| `config.js` | Endereço do Supabase do Avelar e a chave **pública** (publicável); lista de sistemas da tela de entrada (`CMA360_SISTEMAS`). |
+| `config.js` | Uma ficha por clínica (`CMA360_CLINICAS`: Supabase, chave **pública**, marca e o que ela não usa) e as portas da tela de entrada (`CMA360_SISTEMAS`). |
+| `supabase/neuro/` | O que foi criado no banco da Neuropsiquiatria: tabelas do painel, sincronização e agendamento. |
 | `vendor/supabase-2.120.0.js` | Biblioteca oficial do Supabase para o navegador (cópia fixa, sem depender de CDN). |
 | `vercel.json` | Publicação na Vercel. |
 
 ### Dados
 
-Tudo fica na tabela `public.cma360_docs` do Supabase do Avelar (projeto
-`shahlfscrmigoneobxfc`), uma linha por documento:
+Tudo fica na tabela `public.cma360_docs` do Supabase de cada clínica (Avelar:
+`shahlfscrmigoneobxfc`; Neuropsiquiatria: `nmqwqawfgbidvxhbynxo`), uma linha
+por documento:
 
 - `colecao`: o caminho da coleção (`atendimentos`, `titulos`, `config`, `auditoria/<uid>/dias`…);
 - `id`, `dados` (JSON) e `versao` (cada gravação confere a versão, para ninguém
   sobrescrever a alteração de outra pessoa sem ver).
 
-A Edge Function `cma360-sincronizar` traz do Vitta Link, a cada 15 minutos, os
+No Avelar, a Edge Function `cma360-sincronizar` traz do Vitta Link, a cada 15 minutos, os
 atendimentos, contratos e mensalidades do CMA+, o CRM e a agenda (paciente só
 como código). Esses registros chegam só para leitura no painel.
 
+Na Neuropsiquiatria, a função do banco `cma360_sincronizar()` faz o mesmo a cada
+15 minutos (tarefa `cma360-sincronizar` do pg_cron) e só grava o que mudou. Ela
+lê as tabelas da clínica e escreve apenas em `cma360_docs`. O painel começa em
+novembro de 2026.
+
+### Diferenças da Neuropsiquiatria (`clube: false`, `soSistema: true`)
+
+- Sem CMA+, projeções, investimentos e lucros entre sócias.
+- Consulta, agendamento, recebimento, despesa e repasse se registram só no
+  sistema da clínica; no painel são leitura.
+- A conferência com o extrato fica em `config/conciliado`, à parte dos registros
+  do sistema.
+- `tributosRegra: "maior"`: vale a estimativa enquanto os tributos lançados no
+  mês forem menores que ela.
+
 ### Tela de entrada
 
-"Onde você quer entrar?" mostra um ícone por sistema: Neuropsiquiatria, Centro
-Médico Avelar e CMA 360. Os dois primeiros são atalhos para o sistema de cada
-clínica, que tem banco e login próprios; o CMA 360 só tem dados do Avelar.
-A escolha vale para a aba; "Trocar de sistema", no menu, abre os outros.
+"Onde você quer entrar?" mostra quatro ícones: o sistema de cada clínica
+(atalhos) e o painel de gestão de cada uma. A escolha do painel vale para a aba;
+"Trocar de sistema", no menu, abre os outros.
 
 ### Modo demonstração
 
@@ -43,14 +61,14 @@ ponte recusa qualquer gravação (`window.cma360Demo`) até ele ser desligado.
 
 ### Quem entra
 
-A mesma conta do sistema da clínica (Vitta Link do Avelar):
+A mesma conta do sistema da clínica escolhida:
 
 - **gestor** → acesso de Editor (todas as áreas);
 - contas listadas em `public.cma360_acessos` → também gestor, só no CMA 360
   (ver `supabase/20261224_cma360_acessos.sql`);
 - demais papéis → sem acesso (desde 25/11/2026 a secretaria também não entra).
 
-Senha esquecida: redefinir em https://sistema.centromedicoavelar.com ("Esqueci a senha").
+Senha esquecida: redefinir no sistema da própria clínica ("Esqueci a senha").
 
 Quem decide é o banco (funções `cma360_papel` e `cma360_pode`, regras RLS e o
 gatilho `cma360_docs_trava`), não a página. Se a clínica exige verificação em

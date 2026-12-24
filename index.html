@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset=utf8>
-<!-- CMA 360 fora do Claude: Supabase do Avelar (vendor/), endereço e chave pública (config.js) e a ponte que substitui window.claude (cma360-ponte.js). -->
+<!-- CMA 360 fora do Claude: Supabase da clínica escolhida (vendor/), endereço e chave pública (config.js) e a ponte que substitui window.claude (cma360-ponte.js). -->
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="config.js"></script>
 <script src="cma360-ponte.js"></script>
@@ -11,10 +11,10 @@
 <link rel="stylesheet" href="/estilo.css">
 
 <div class="app" id="app">
-  <header class="topo-cel"><button class="bt-ico" id="mAbrir" type="button" aria-label="Abrir menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><img src="/marca/avelar.svg" alt=""><b id="mTitulo">CMA 360</b></header>
+  <header class="topo-cel"><button class="bt-ico" id="mAbrir" type="button" aria-label="Abrir menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><img data-marca src="/marca/avelar.svg" alt=""><b id="mTitulo">CMA 360</b></header>
   <div class="fundo-gaveta" id="mFundo"></div>
   <aside class="side" id="lateral">
-    <div class="brand"><img src="/marca/avelar.svg" alt=""><div><b>CMA 360</b><small>Centro Médico Avelar</small></div><button class="bt-ico" id="mRecolher" type="button" aria-label="Recolher ou abrir o menu" title="Recolher ou abrir o menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg></button></div>
+    <div class="brand"><img data-marca src="/marca/avelar.svg" alt=""><div><b>CMA 360</b><small id="clNome">Centro Médico Avelar</small></div><button class="bt-ico" id="mRecolher" type="button" aria-label="Recolher ou abrir o menu" title="Recolher ou abrir o menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg></button></div>
     <nav class="tabs" id="tabs" aria-label="Áreas"></nav>
     <div class="pe-menu" id="peMenu"><div class="who" id="who">Carregando permissões…</div></div>
   </aside>
@@ -2480,7 +2480,7 @@ function faixaAtraso(venc, hoje) {
 }
 
 /* ---------- movimentos de caixa (fonte única para saldo e DFC) ---------- */
-const CAT_INVEST = "Investimento/Equipamentos";
+const CAT_INVEST = "Investimento/Equipamentos", CAT_FINANC = ["Distribuição de lucros", "Amortização de empréstimos"];
 function movimentosCaixa(S) {
   const mv = [];
   for (const at of S.atendimentos || []) for (const rc of at.recebimentos || []) {
@@ -2488,7 +2488,7 @@ function movimentosCaixa(S) {
     if (rc.estorno) mv.push({ data: rc.estorno.data, conta: rc.estorno.conta || rc.conta, valor: -r2(rc.estorno.valor), grupo: "operacional", tipo: "Estorno ao paciente", origem: { col: "atendimentos", id: at._id, sub: rc.id }, conciliado: !!rc.estorno.conciliado, ref: `${at._id}|${rc.id}|est` });
   }
   for (const t of S.titulos || []) for (const b of t.baixas || []) {
-    const sinal = t.natureza === "receber" ? 1 : -1, g = t.categoria === CAT_INVEST ? "investimento" : "operacional";
+    const sinal = t.natureza === "receber" ? 1 : -1, g = t.categoria === CAT_INVEST ? "investimento" : CAT_FINANC.includes(t.categoria) ? "financiamento" : "operacional";
     mv.push({ data: b.data, conta: b.conta, valor: sinal * r2(b.valor), grupo: g, tipo: t.natureza === "receber" ? "Recebimento de título" : "Pagamento de título", categoria: t.categoria, natureza: t.natureza, origem: { col: "titulos", id: t._id, sub: b.id }, conciliado: !!b.conciliado, ref: `${t._id}|${b.id}` });
     if (b.estorno) mv.push({ data: b.estorno.data, conta: b.estorno.conta || b.conta, valor: -sinal * r2(b.estorno.valor), grupo: g, tipo: "Estorno de baixa", categoria: t.categoria, natureza: t.natureza, origem: { col: "titulos", id: t._id, sub: b.id }, conciliado: !!b.estorno.conciliado, ref: `${t._id}|${b.id}|est` });
   }
@@ -2506,6 +2506,8 @@ function movimentosCaixa(S) {
   for (const s of S.socias || []) if (s.status !== "Cancelado" && FIN[s.tipo] && s.conta) {
     mv.push({ data: s.data, conta: s.conta, valor: FIN[s.tipo] * r2(s.valor), grupo: s.tipo === "Pró-labore" ? "operacional" : "financiamento", tipo: s.tipo, socia: s.socia, origem: { col: "socias", id: s._id }, conciliado: !!s.conciliado, ref: `${s._id}` });
   }
+  // conferências com o extrato guardadas à parte, quando o registro pertence ao sistema da clínica (config/conciliado)
+  if (S.conciliadoRef) for (const m of mv) if (S.conciliadoRef[m.ref]) m.conciliado = true;
   return mv.sort((a, b) => a.data.localeCompare(b.data));
 }
 function saldoContas(S, ate, hoje) {
@@ -2521,7 +2523,7 @@ function saldoContas(S, ate, hoje) {
 
 /* ---------- DRE gerencial por competência ---------- */
 const CUSTO_DIRETO = ["Materiais de enfermagem", "Telelaudo ECG"];
-const FORA_DRE = [CAT_INVEST, "Tributos"];
+const FORA_DRE = [CAT_INVEST, "Tributos", ...CAT_FINANC]; // lucro distribuído e parcela de empréstimo não são despesa
 function dre(S, p) {
   const pol = S.politicas || {};
   const ats = (S.atendimentos || []).filter(a => a.status === "Realizado" && noPeriodo(a.data, p));
@@ -2531,7 +2533,9 @@ function dre(S, p) {
   const bruta = r2(recAt + recTit);
   const tribReg = r2(sum(tits.filter(t => t.natureza === "pagar" && t.categoria === "Tributos"), t => t.valor));
   const tribEst = r2(bruta * (+pol.tributosPct || 0));
-  const tributos = tribReg > 0 ? tribReg : tribEst;
+  // "maior": guias lançadas só em parte não escondem o imposto do mês (config/politicas.tributosRegra)
+  const usaReg = pol.tributosRegra === "maior" ? tribReg >= tribEst && tribReg > 0 : tribReg > 0;
+  const tributos = usaReg ? tribReg : tribEst;
   let taxas = 0;
   for (const a of S.atendimentos || []) for (const rc of a.recebimentos || []) if (noPeriodo(rc.data, p)) taxas += +rc.taxa || 0; // taxa da adquirente não volta no estorno
   taxas = r2(taxas);
@@ -2545,7 +2549,7 @@ function dre(S, p) {
   const resultado = r2(mc - fixas - prolabore - despPessoal);
   const nm = Math.max(1, (Number(p.ate.slice(0, 4)) - Number(p.de.slice(0, 4))) * 12 + Number(p.ate.slice(5)) - Number(p.de.slice(5)) + 1);
   const depreciacao = r2((+pol.depreciacaoMensal || 0) * nm);
-  return { bruta, recAt, recTit, tributos, tributosFonte: tribReg > 0 ? "registrado" : "estimado", taxas, liquida, repasses, diretos, mc,
+  return { bruta, recAt, recTit, tributos, tributosFonte: usaReg ? "registrado" : "estimado", taxas, liquida, repasses, diretos, mc,
     mcPct: bruta ? mc / bruta : null, fixas, prolabore, despPessoal, resultado, depreciacao, resultadoAposDep: r2(resultado - depreciacao),
     qtdAt: ats.length, pagantes: ats.filter(a => a.valorCobrado > 0).length };
 }
@@ -3102,7 +3106,7 @@ function indicadores(M, S, p, filtro) {
     agendamentos: K(ags.length, "CRM — agendamentos registrados (a agenda ainda não está integrada)", "primeiro agendamento de cada série criado no período", ags.map(x => x.o._id)),
     consultasRealizadas: K(realizados.length, "Atendimentos do financeiro vinculados a oportunidades", "atendimentos realizados no período, cada um contado uma vez", realizados.map(x => x.at._id)),
     novosPacientes: K(novosPac.length, "Atendimentos vinculados + histórico do código do paciente", "primeiro atendimento realizado do paciente na clínica", novosPac.map(x => x.at._id)),
-    adesoesCma: K(ades.length, "CRM (funil CMA+) + contratos do CMA+", "contratos de titulares com adesão no período vindos do funil", ades.map(x => x.o._id)),
+    adesoesCma: K(ades.length, "CRM e contratos do clube", "contratos de titulares com adesão no período vindos do funil", ades.map(x => x.o._id)),
     cpl: K(gastoAquis === null ? null : div(gastoAquis, novosAtrib), "Financeiro + CRM", "gasto elegível de captação ÷ novos contatos atribuídos a campanhas", [], { motivo: gastoAquis === null ? semGasto : !novosAtrib ? "Nenhum contato novo atribuído a campanha." : "" }),
     custoAgendamento: K(gastoAquis === null ? null : div(gastoAquis, agsAtrib), "Financeiro + CRM", "gasto elegível ÷ agendamentos atribuídos a campanhas", [], { motivo: gastoAquis === null ? semGasto : !agsAtrib ? "Nenhum agendamento atribuído a campanha." : "" }),
     cacMidia: K(gastoMidia === null ? null : div(gastoMidia, novosPacMidia.length), "Financeiro + atendimentos", "gasto de mídia paga ÷ novos pacientes atendidos atribuídos à mídia", novosPacMidia.map(x => x.at._id), { motivo: gastoMidia === null ? semGasto : !novosPacMidia.length ? "Nenhum novo paciente atribuído à mídia paga." : "" }),
@@ -3152,7 +3156,7 @@ function divergencias(M, S, camp, p) {
   const contatos = ativos(M).filter(c => noMes(c.criadoEm, p) && atribuir(M, c, c.criadoEm).campanhaId === camp._id);
   const ids = new Set(contatos.map(c => c._id)), opsC = ops.filter(o => ids.has(o.contatoId));
   const ag = opsC.filter(o => (o.agendamentos || []).length).length, real = opsC.reduce((s, o) => s + atendimentosDaOp(S, o).filter(a => a.status === "Realizado").length, 0);
-  const conc = opsC.reduce((s, o) => s + atendimentosDaOp(S, o).reduce((t, a) => t + (a.recebimentos || []).filter(r => (r.creditos || []).every(c => c.conciliado)).length, 0), 0);
+  const conc = opsC.reduce((s, o) => s + atendimentosDaOp(S, o).reduce((t, a) => t + (a.recebimentos || []).filter(r => (r.creditos || []).every(c => c.conciliado || S.conciliadoRef?.[`${a._id}|${r.id}|${c.n}`])).length, 0), 0);
   const fin = orcamento(M, S, p, g => g.campanhaId === camp._id).realizado;
   return { plataforma: plat.length ? conv : null, crm: contatos.length, agendados: ag, realizados: real, recebimentosConciliados: conc, gastoPlataforma: plat.length ? gastoPlat : null, gastoFinanceiro: fin,
     alerta: plat.length && Math.abs(gastoPlat - fin) > Math.max(1, fin * 0.05) ? "Gasto informado pela plataforma difere do financeiro em mais de 5%." : "" };
@@ -3870,7 +3874,7 @@ const PRI = { Alta: 3, "Média": 2, Baixa: 1 };
 function gerarAlertas(F, cfg, estados, hojeISO) {
   const out = []; const C = cfg || {};
   const add = (regra, ref, o) => {
-    const R = REGRAS[regra]; const c = C[regra] || {}; if (c.ativa === false) return;
+    const R = REGRAS[regra]; const c = C[regra] || {}; if (!R || c.ativa === false) return;
     const id = "al_" + hash(regra + "|" + (ref || ""));
     const evH = hash(String(o.evidencia || ""));
     const st = (estados || []).find(e => e._id === id) || null;
@@ -4247,14 +4251,18 @@ const periodoTxt = (p) => p.de === p.ate ? mesNome(p.de) : `${mesNome(p.de)} a $
 const rid = (pfx) => pfx + "-" + Date.now().toString(36).slice(-5).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
 function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => el.hidden = true, 3200); }
 
-const CAT_REC = ["Mensalidade CMA+", "Taxa de adesão CMA+", "Comissão laboratório", "Programa CMA Prime Care", "Outras receitas não assistenciais"];
+/* Clínica aberta (config.js). Sem `clube` = sem CMA+; `soSistema` = dinheiro e atendimento só se registram no sistema da clínica. */
+const CL = window.CMA360_CLINICA || { id: "avelar", nome: "Centro Médico Avelar", clube: true, ocultas: [] };
+const CLUBE = CL.clube !== false, SO_SIS = !!CL.soSistema, chaveLocal = (k) => CL.id === "avelar" ? k : k + "-" + CL.id;
+const avisoSis = (o) => `<div class="notice">${o} no sistema da clínica e aparece aqui em até 15 minutos. Assim nada fica lançado duas vezes.</div>`;
+const CAT_REC = CLUBE ? ["Mensalidade CMA+", "Taxa de adesão CMA+", "Comissão laboratório", "Programa CMA Prime Care", "Outras receitas não assistenciais"] : ["Outras receitas não assistenciais"];
 const CAT_DESP = ["Folha e encargos", "Aluguel e IPTU", "Energia elétrica", "Água", "Internet e telefonia", "Sistema e software", "Contabilidade e jurídico", "Materiais de enfermagem", "Telelaudo ECG", "Limpeza e escritório", "Resíduos de saúde (RSS)", "Marketing", "Manutenção e calibração", "Seguros", "Licenças e taxas", "Tarifas bancárias", "Tributos", "Investimento/Equipamentos", "Outras despesas"];
 const cfg = (k, d) => (S.politicas && S.politicas[k] !== undefined && S.politicas[k] !== null && S.politicas[k] !== "") ? S.politicas[k] : d;
 const centros = () => cfg("centrosCusto", CENTROS);
 const catDesp = () => [...CAT_DESP.slice(0, -1), ...cfg("categoriasDespesaExtras", []), "Outras despesas"];
-const CENTROS = ["Administrativo", "Consultórios médicos", "Psicologia e fono", "Enfermagem", "Diagnóstico (ECG)", "Domiciliar", "Clube CMA+", "Comercial e marketing", "Implantação e obra"];
+const CENTROS = ["Administrativo", "Consultórios médicos", "Psicologia e fono", "Enfermagem", "Diagnóstico (ECG)", "Domiciliar", ...(CLUBE ? ["Clube CMA+"] : []), "Comercial e marketing", "Implantação e obra"];
 const MEIOS = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito", "Transferência", "Boleto"];
-const MODS = Object.values(E.MOD);
+const MODS = Object.values(E.MOD).filter(m => CLUBE || m === E.MOD.PART || m === E.MOD.RET);
 const TIPOS_SOCIA = ["Aporte de capital", "Despesa paga pela sócia", "Reembolso à sócia", "Empréstimo da sócia", "Devolução de empréstimo", "Pró-labore", "Distribuição de lucros", "Compensação entre sócias"];
 
 const S = { lucros: [], tabelas: [], politicas: null, metas: {}, projecao: null, investimento: null, atendimentos: [], titulos: [], membros: [], movimentos: [], repasses: [], socias: [], fechamentos: {}, conciliacoes: {},
@@ -4394,7 +4402,7 @@ function avisoFiltro() { const f = S.filtros; return (f.prof || f.grupo || f.mod
 function filtraAt(a) { const f = S.filtros; return (!f.prof || a.profissional === f.prof) && (!f.grupo || a.grupo === f.grupo) && (!f.mod || a.modalidade === f.mod); }
 function initFiltros() {
   const m = hoje.slice(0, 7) < "2026-11" ? "2026-11" : hoje.slice(0, 7);
-  let sv = null; try { sv = JSON.parse(localStorage.getItem("cma-fin2-filtros") || "null"); } catch (e) {}
+  let sv = null; try { sv = JSON.parse(localStorage.getItem(chaveLocal("cma-fin2-filtros")) || "null"); } catch (e) {}
   Object.assign(S.filtros, { de: m, ate: m }, sv || {});
   $("fDe").value = S.filtros.de; $("fAte").value = S.filtros.ate;
   $("fMod").innerHTML = `<option value="">Todas</option>` + MODS.map(x => `<option>${esc(x)}</option>`).join("");
@@ -4403,11 +4411,11 @@ function initFiltros() {
     S.filtros.de = $("fDe").value || S.filtros.de; S.filtros.ate = $("fAte").value || S.filtros.ate;
     if (S.filtros.ate < S.filtros.de) { S.filtros.ate = S.filtros.de; $("fAte").value = S.filtros.ate; }
     S.filtros.prof = $("fProf").value; S.filtros.grupo = $("fGrupo").value; S.filtros.mod = $("fMod").value;
-    try { localStorage.setItem("cma-fin2-filtros", JSON.stringify(S.filtros)); } catch (e) {}
+    try { localStorage.setItem(chaveLocal("cma-fin2-filtros"), JSON.stringify(S.filtros)); } catch (e) {}
     render();
   };
   ["fDe", "fAte", "fProf", "fGrupo", "fMod"].forEach(id => $(id).addEventListener("change", upd));
-  const updMk = () => { S.filtros.camp = $("fCamp").value; S.filtros.canal = $("fCanal").value; S.filtros.serv = $("fServ").value; S.filtros.resp = $("fResp").value; try { localStorage.setItem("cma-fin2-filtros", JSON.stringify(S.filtros)); } catch (e) {} render(); };
+  const updMk = () => { S.filtros.camp = $("fCamp").value; S.filtros.canal = $("fCanal").value; S.filtros.serv = $("fServ").value; S.filtros.resp = $("fResp").value; try { localStorage.setItem(chaveLocal("cma-fin2-filtros"), JSON.stringify(S.filtros)); } catch (e) {} render(); };
   ["fCamp", "fCanal", "fServ", "fResp"].forEach(id => $(id).addEventListener("change", updMk));
   $("fHoje").onclick = () => { $("fDe").value = $("fAte").value = hoje.slice(0, 7); upd(); };
 }
@@ -4440,6 +4448,7 @@ const ICON = {
 };
 const ico = (k) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ""}</svg>`;
 function montarNav() { return gMontarNav(); }
+document.title = "CMA 360 · " + (CL.curto || CL.nome); $("clNome").textContent = CL.nome; document.querySelectorAll("[data-marca]").forEach(i => { i.src = CL.marca || i.src; });
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (!b) return; irPara(b.dataset.t); });
 let renderPend = false;
 function render() {
@@ -4509,7 +4518,7 @@ VIEWS.geral = (v) => {
     html += kpi({ l: "A operação cobre os custos fixos?", v: D.fixas + D.prolabore > 0 ? D.mc / (D.fixas + D.prolabore) : null, vazio: "não calculável (sem despesas fixas lançadas)", fmt: x => pct(x), tag: "comp", s: "Margem de contribuição ÷ despesas fixas; 100% = equilíbrio", formula: "Margem de contribuição ÷ (despesas fixas + pró-labore)", fonte: "atendimentos, titulos", periodo: periodoTxt(p) });
   }
   html += kpi({ l: "Atendimentos realizados", v: ats.length, fmt: int, tag: "comp", s: `${pag.length} pagantes · ticket médio ${pag.length ? brl(recAt / pag.length) : "não calculável"}`, formula: "Contagem de atendimentos com status Realizado; ticket = receita de atendimentos pagantes ÷ atendimentos pagantes (retornos e cortesias ficam fora do ticket)", fonte: "atendimentos", periodo: periodoTxt(p), drill: () => ({ cols: COLS_AT, rows: ats }) });
-  html += kpi({ l: "Particular × CMA+", v: recAt ? part / recAt : null, vazio: "não calculável (sem receita)", fmt: x => `${pct(x)} / ${pct(cmaR / recAt)}`, tag: "comp", s: `Particular ${brl(part)} · CMA+ ${brl(cmaR)}`, formula: "Receita particular ÷ receita de atendimentos; idem CMA+. Pacotes ficam fora da divisão", fonte: "atendimentos", periodo: periodoTxt(p) });
+  if (CLUBE) html += kpi({ l: "Particular × CMA+", v: recAt ? part / recAt : null, vazio: "não calculável (sem receita)", fmt: x => `${pct(x)} / ${pct(cmaR / recAt)}`, tag: "comp", s: `Particular ${brl(part)} · CMA+ ${brl(cmaR)}`, formula: "Receita particular ÷ receita de atendimentos; idem CMA+. Pacotes ficam fora da divisão", fonte: "atendimentos", periodo: periodoTxt(p) });
   html += `</div>`;
   if (adm) {
     const C = E.caixa(S, p, hoje), contas = E.saldoContas(S, hoje, hoje), saldo = E.sum(contas, c => c.saldo);
@@ -4521,17 +4530,17 @@ VIEWS.geral = (v) => {
     html += kpi({ l: "Saldo comprometido", v: comprometido, fmt: brl, tag: "cx", s: `Livre: ${brl(saldo - comprometido)}`, cor: saldo - comprometido < 0 ? "bad" : null, formula: "Repasses devidos não pagos + contas a pagar vencidas e a vencer em 30 dias", fonte: "atendimentos, repasses, titulos", periodo: "posição em " + fmtD(hoje) });
     html += kpi({ l: "A receber", v: aReceber, fmt: brl, tag: "cx", s: `Vencido: ${brl(vencRec)}`, formula: "Saldo de atendimentos não pagos + saldo de títulos a receber. Vencido: títulos após o vencimento e atendimentos sem pagamento há mais de 7 dias", fonte: "atendimentos, titulos", periodo: "posição em " + fmtD(hoje) });
     const pj = S.projecao ? E.projetar(S.projecao.base, S.projecao.cenarios?.base) : null;
-    html += kpi({ l: "Novos aportes necessários", v: pj ? pj.aporteNecessario : null, fmt: brl, tag: "proj", s: pj ? `Menor caixa projetado ${brl(pj.minCaixa)} · reserva mínima ${brl(S.projecao.base.reservaMinima)}` : "", formula: "−(menor saldo de caixa projetado no cenário base, partindo do caixa atual e das compras ainda a pagar) + reserva mínima", fonte: "config/projecao (hipóteses)", periodo: "36 meses a partir de " + mesNome(S.projecao?.base?.inicio) });
+    if (pj || CLUBE) html += kpi({ l: "Novos aportes necessários", v: pj ? pj.aporteNecessario : null, fmt: brl, tag: "proj", s: pj ? `Menor caixa projetado ${brl(pj.minCaixa)} · reserva mínima ${brl(S.projecao.base.reservaMinima)}` : "", formula: "−(menor saldo de caixa projetado no cenário base, partindo do caixa atual e das compras ainda a pagar) + reserva mínima", fonte: "config/projecao (hipóteses)", periodo: "36 meses a partir de " + mesNome(S.projecao?.base?.inicio) });
     html += `</div>`;
   }
   // alertas
   const al = [];
   if (vencPag > 0) al.push(alerta("bd", "Contas a pagar vencidas", `${apag.filter(t => t.vencimento < hoje).length} título(s) com vencimento passado.`, brl(vencPag), "Pagar ou renegociar e registrar a baixa em Contas a Pagar."));
   const vencTit = E.sum(arTit.filter(t => t.vencimento < hoje), E.tituloSaldo);
-  if (vencTit > 0) al.push(alerta("wn", "Recebimentos atrasados", `${arTit.filter(t => t.vencimento < hoje).length} título(s) a receber vencidos, incluindo mensalidades CMA+.`, brl(vencTit), `Cobrar pelo WhatsApp; após ${cfg("diasInadimplenciaCma", 30)} dias, suspender a tabela CMA+ do contrato.`));
+  if (vencTit > 0) al.push(alerta("wn", "Recebimentos atrasados", `${arTit.filter(t => t.vencimento < hoje).length} título(s) a receber vencidos${CLUBE ? ", incluindo mensalidades CMA+" : ""}.`, brl(vencTit), CLUBE ? `Cobrar pelo WhatsApp; após ${cfg("diasInadimplenciaCma", 30)} dias, suspender a tabela CMA+ do contrato.` : "Conferir com o paciente e registrar o recebimento no sistema da clínica."));
   const atPend = arAt.filter(a => a.data < E.addDias(hoje, -cfg("diasAtrasoAtendimento", 7)));
   if (atPend.length) al.push(alerta("wn", `Atendimentos sem pagamento há mais de ${cfg("diasAtrasoAtendimento", 7)} dias`, "Pacientes atendidos e não quitados.", brl(E.sum(atPend, E.aReceber)), "Contatar o paciente e registrar o recebimento."));
-  if (adm && repPend > 0) al.push(alerta("wn", "Repasses devidos não pagos", "Valores já recebidos dos pacientes.", brl(repPend), "Conferir e aprovar o lote em Repasses."));
+  if (adm && repPend > 0) al.push(alerta("wn", "Repasses devidos não pagos", "Valores já recebidos dos pacientes.", brl(repPend), SO_SIS ? "Pagar e dar baixa no sistema da clínica." : "Conferir e aprovar o lote em Repasses."));
   const semDoc = S.socias.filter(s => s.documento === "Pendente");
   if (adm && semDoc.length) al.push(alerta("wn", "Pagamentos das sócias sem documento", `${semDoc.length} lançamento(s) da obra sem item ou comprovante identificado.`, brl(E.sum(semDoc, s => s.valor)), "Anexar nota/descrição para classificar como ativo ou despesa."));
   const naoConc = adm ? E.movimentosCaixa(S).filter(m => !m.conciliado && m.data < E.addDias(hoje, -cfg("diasAlertaConciliacao", 10)) && m.data <= hoje) : [];
@@ -4553,8 +4562,8 @@ const nomeConta = (id) => (S.politicas?.contas || []).find(c => c.id === id)?.no
 VIEWS.atend = (v) => {
   const p = periodo(), ats = atsPeriodo(p);
   v.innerHTML = `<h1>Atendimentos · ${esc(periodoTxt(p))}</h1><p class="lead">Cada atendimento grava o preço, a regra e o percentual de repasse vigentes na data. Mudanças futuras na tabela não alteram registros antigos.</p>
-  <div class="toolbar"><button class="pri" id="novoAt" type="button">Registrar atendimento</button><span class="sp"></span>${S.canEdit !== false ? '<button id="csvAt" type="button">Exportar CSV (sem nome de paciente)</button>' : ""}</div><div class="panel" id="lstAt"></div>`;
-  $("novoAt").onclick = () => formAtendimento();
+  <div class="toolbar">${SO_SIS ? "" : '<button class="pri" id="novoAt" type="button">Registrar atendimento</button>'}<span class="sp"></span>${S.canEdit !== false ? '<button id="csvAt" type="button">Exportar CSV (sem nome de paciente)</button>' : ""}</div><div class="panel" id="lstAt"></div>`;
+  if ($("novoAt")) $("novoAt").onclick = () => formAtendimento();
   if ($("csvAt")) $("csvAt").onclick = () => baixarCSV(`atendimentos_${p.de}_${p.ate}.csv`, [["Código", "Data", "Profissional", "Serviço", "Grupo", "Modalidade", "Vigência da tabela", "Preço de tabela", "Desconto", "Receita", "Recebido", "A receber", "% repasse", "Repasse devido", "Repasse pago", "Status"], ...ats.map(a => [a.codigo, fmtD(a.data), a.profissional, a.servico, a.grupo, a.modalidade, fmtD(a.tabelaVigencia), num(a.precoTabela), num(a.desconto), num(a.valorCobrado), num(E.recebido(a)), num(E.aReceber(a)), num((a.repPct || 0) * 100), num(E.repasseDevido(a)), num(E.repassePago(a._id, S.repasses)), a.status])]);
   tabela($("lstAt"), [...COLS_AT.slice(0, 6), { k: "aRec", t: "A receber", n: 1, f: a => E.aReceber(a) > 0 ? `<span class="pill wn">${brl(E.aReceber(a))}</span>` : "—", s: a => E.aReceber(a) }, COLS_AT[7], { k: "status", t: "Status", f: a => a.status === "Realizado" ? '<span class="pill ok">Realizado</span>' : '<span class="pill nt">Cancelado</span>' }],
     ats, { sort: "data", dir: -1, onRow: detalheAtendimento, empty: "Nenhum atendimento no período. Use “Registrar atendimento”.", foot: r => ["Total", "", "", "", "", brl(E.sum(r, a => a.valorCobrado)), brl(E.sum(r, E.aReceber)), brl(E.sum(r, E.repasseDevido)), ""] });
@@ -4621,7 +4630,7 @@ function mesesCaixaAt(a) { const s = new Set(); (a.recebimentos || []).forEach(r
 function detalheAtendimento(a) {
   const pago = E.repassePago(a._id, S.repasses), dev = E.repasseDevido(a);
   const recs = (a.recebimentos || []).map(r => `<tr><td>${fmtD(r.data)}</td><td>${esc(r.meio)}${r.parcelas > 1 ? ` ${r.parcelas}x` : ""}</td><td class="n">${brl(r.valor)}</td><td class="n">${brl(r.taxa)}</td><td>${esc(nomeConta(r.conta))}</td><td>${r.estorno ? `<span class="pill bd">Estornado ${brl(r.estorno.valor)} em ${fmtD(r.estorno.data)}</span><br><span class="help">${esc(r.estorno.motivo)}</span>` : (a.origem === "sistema" ? "—" : `<button class="sm" data-est="${r.id}" type="button">Estornar</button>`)}</td></tr>`).join("");
-  abrir(`${a.codigo} · ${a.servico}`, `${a.origem === "sistema" ? '<div class="notice">Registro importado do sistema do CMA. Recebimentos, estornos e cancelamento são feitos no sistema e chegam na próxima importação.</div>' : ""}<dl class="meta"><dt>Data</dt><dd>${fmtD(a.data)}</dd><dt>Paciente</dt><dd>${esc(a.paciente)}</dd><dt>Profissional</dt><dd>${esc(a.profissional)}</dd><dt>Modalidade</dt><dd>${esc(a.modalidade)}${a.origemId ? ` · origem ${esc(S.atendimentos.find(x => x._id === a.origemId)?.codigo || a.origemId)}` : ""}</dd>
+  abrir(`${a.codigo} · ${a.servico}`, `${a.origem === "sistema" ? '<div class="notice">Registro importado do sistema da clínica. Recebimentos, estornos e cancelamento são feitos no sistema e chegam na próxima importação.</div>' : ""}<dl class="meta"><dt>Data</dt><dd>${fmtD(a.data)}</dd><dt>Paciente</dt><dd>${esc(a.paciente)}</dd><dt>Profissional</dt><dd>${esc(a.profissional)}</dd><dt>Modalidade</dt><dd>${esc(a.modalidade)}${a.origemId ? ` · origem ${esc(S.atendimentos.find(x => x._id === a.origemId)?.codigo || a.origemId)}` : ""}</dd>
     <dt>Tabela aplicada</dt><dd>vigência ${fmtD(a.tabelaVigencia)} · preço ${brl(a.precoTabela)} · desconto ${brl(a.desconto)}</dd><dt>Receita</dt><dd><b>${brl(a.valorCobrado)}</b> · recebido ${brl(E.recebido(a))} · a receber ${brl(E.aReceber(a))}${E.creditoPaciente(a) > 0 ? ` · <span class="pill wn">crédito do paciente ${brl(E.creditoPaciente(a))}</span>` : ""}</dd>
     <dt>Regra de repasse</dt><dd>${esc(a.regra)}</dd><dt>Repasse</dt><dd>devido ${brl(dev)} · pago ${brl(pago)} · <b>${dev - pago < 0 ? "a recuperar " + brl(pago - dev) : "pendente " + brl(dev - pago)}</b></dd><dt>Status</dt><dd>${esc(a.status)}${a.cancelamento ? ` em ${fmtD(a.cancelamento.data)} — ${esc(a.cancelamento.motivo)}` : ""}</dd></dl>
     <h3>Recebimentos</h3><div class="tbl"><table><thead><tr><th>Data</th><th>Meio</th><th class="n">Valor</th><th class="n">Taxa</th><th>Conta</th><th></th></tr></thead><tbody>${recs || '<tr><td colspan="6"><div class="empty">Nenhum recebimento.</div></td></tr>'}</tbody></table></div>`,
@@ -4665,17 +4674,21 @@ function csv(rows) { return rows.map(r => r.map(v => { const s = String(v ?? "")
 async function baixarCSV(nome, rows) { if (!DL) { toast("Download indisponível neste navegador."); return; } try { await DL.save({ filename: nome, data: "﻿" + csv(rows) }); } catch (e) { if (e?.code !== "declined") toast("O download não foi concluído."); } }
 
 /* ---------- CONTAS A RECEBER ---------- */
+// cobranças que sobraram de agendamentos apagados no sistema: ficam fora das contas, mas a gestão precisa saber
+function avisoSemAgenda() {
+  const x = S.gDemo ? null : S.sincEstado?.cobrancasSemAgendamento;
+  return x && x.quantas ? `<div class="notice"><b>${x.quantas} cobrança(s) sem agendamento, somando ${brl(x.valor)}</b>, ficaram fora destas contas: o agendamento foi apagado no sistema e a cobrança continuou aberta. Confira no Financeiro do sistema e cancele o que não vale mais.</div>` : "";
+}
 VIEWS.receber = (v) => {
   const arAt = S.atendimentos.filter(a => E.aReceber(a) > 0.004).map(a => ({ _t: "at", ref: a, data: a.data, venc: a.data, desc: `${a.codigo} · ${a.servico}`, quem: a.paciente, cat: "Atendimento", saldo: E.aReceber(a), sit: a.data < E.addDias(hoje, -cfg("diasAtrasoAtendimento", 7)) ? "Vencido" : "Aberto" }));
   const arT = S.titulos.filter(t => t.natureza === "receber" && t.status !== "Cancelado").map(t => ({ _t: "ti", ref: t, data: t.competencia, venc: t.vencimento, desc: t.descricao, quem: t.contraparte, cat: t.categoria, valor: t.valor, saldo: E.tituloSaldo(t), sit: E.tituloSituacao(t, hoje) }));
   const abertos = [...arAt, ...arT.filter(x => x.saldo > 0.004)];
   const faixas = {}; abertos.forEach(x => { const f = x._t === "at" ? (x.sit === "Vencido" ? E.faixaAtraso(E.addDias(x.venc, 7), hoje) : "A vencer") : E.faixaAtraso(x.venc, hoje); faixas[f] = (faixas[f] || 0) + x.saldo; });
-  v.innerHTML = `<h1>Contas a Receber</h1><p class="lead">Receitas de atendimento entram só pela área Atendimentos. Aqui ficam os saldos em aberto e as receitas avulsas (mensalidades CMA+, comissão do laboratório, outras não assistenciais).</p>
+  v.innerHTML = `<h1>Contas a Receber</h1><p class="lead">Receitas de atendimento entram só pela área Atendimentos. Aqui ficam os saldos em aberto e as receitas avulsas (${CLUBE ? "mensalidades CMA+, comissão do laboratório, " : ""}outras não assistenciais).</p>${avisoSemAgenda()}
   <div class="grid kpis">${["A vencer", "1–30 dias", "31–60 dias", "61–90 dias", "Mais de 90 dias"].map(f => kpi({ l: f === "A vencer" ? "A vencer" : "Vencido " + f, v: faixas[f] || 0, fmt: brl, tag: "cx", cor: f !== "A vencer" && faixas[f] ? "bad" : null, formula: "Saldo em aberto de atendimentos (vencimento = data + 7 dias) e títulos a receber, por faixa de atraso", fonte: "atendimentos, titulos", periodo: "posição em " + fmtD(hoje), drill: () => ({ cols: COLS_REC, rows: abertos.filter(x => (x._t === "at" ? (x.sit === "Vencido" ? E.faixaAtraso(E.addDias(x.venc, 7), hoje) : "A vencer") : E.faixaAtraso(x.venc, hoje)) === f) }) })).join("")}</div>
-  <div class="toolbar" style="margin-top:14px"><button class="pri" id="novoRec" type="button">Nova receita avulsa</button><button id="gerMens" type="button">Gerar mensalidades CMA+ do mês</button></div>
+  <div class="toolbar" style="margin-top:14px">${SO_SIS ? "" : '<button class="pri" id="novoRec" type="button">Nova receita avulsa</button><button id="gerMens" type="button">Gerar mensalidades CMA+ do mês</button>'}</div>${SO_SIS ? avisoSis("Receita e recebimento são registrados") : ""}
   <div class="panel" id="lstRec"></div>`;
-  $("novoRec").onclick = () => formTitulo("receber");
-  $("gerMens").onclick = gerarMensalidades;
+  if ($("novoRec")) { $("novoRec").onclick = () => formTitulo("receber"); $("gerMens").onclick = gerarMensalidades; }
   tabela($("lstRec"), COLS_REC, [...arAt, ...arT], { sort: "venc", onRow: x => x._t === "at" ? detalheAtendimento(x.ref) : detalheTitulo(x.ref), empty: "Nenhuma conta a receber.", foot: r => ["Total em aberto", "", "", "", "", brl(E.sum(r, x => x.saldo)), ""] });
 };
 const COLS_REC = [{ k: "venc", t: "Vencimento", f: x => fmtD(x.venc) }, { k: "cat", t: "Categoria" }, { k: "desc", t: "Descrição" }, { k: "quem", t: "Cliente" }, { k: "valor", t: "Valor", n: 1, f: x => x.valor !== undefined ? brl(x.valor) : "—" }, { k: "saldo", t: "Em aberto", n: 1, f: x => brl(x.saldo) }, { k: "sit", t: "Situação", f: x => pillSit(x.sit) }];
@@ -4691,8 +4704,8 @@ VIEWS.pagar = (v) => {
   ${kpi({ l: "Próximos 7 dias", v: em(7), fmt: brl, tag: "cx", formula: "Saldo a pagar com vencimento entre hoje e +7 dias", fonte: "titulos", periodo: "posição em " + fmtD(hoje) })}
   ${kpi({ l: "Próximos 30 dias", v: em(30), fmt: brl, tag: "cx", formula: "Saldo a pagar com vencimento entre hoje e +30 dias", fonte: "titulos", periodo: "posição em " + fmtD(hoje) })}
   ${kpi({ l: "Total em aberto", v: E.sum(ab, x => x.saldo), fmt: brl, tag: "cx", formula: "Σ saldo de títulos a pagar não quitados e não cancelados", fonte: "titulos", periodo: "posição em " + fmtD(hoje) })}</div>
-  <div class="toolbar" style="margin-top:14px"><button class="pri" id="novoPag" type="button">Nova conta a pagar</button><button id="impPag" type="button">Importar CSV</button></div><div class="panel" id="lstPag"></div>`;
-  $("novoPag").onclick = () => formTitulo("pagar"); $("impPag").onclick = importarCSV;
+  <div class="toolbar" style="margin-top:14px">${SO_SIS ? "" : '<button class="pri" id="novoPag" type="button">Nova conta a pagar</button><button id="impPag" type="button">Importar CSV</button>'}</div>${SO_SIS ? avisoSis("Despesa e pagamento são registrados") : ""}<div class="panel" id="lstPag"></div>`;
+  if ($("novoPag")) { $("novoPag").onclick = () => formTitulo("pagar"); $("impPag").onclick = importarCSV; }
   tabela($("lstPag"), COLS_PAG, ts, { sort: "venc", onRow: x => detalheTitulo(x.ref), empty: "Nenhuma conta a pagar registrada.", foot: r => ["Total", "", "", "", "", brl(E.sum(r, x => x.valor)), brl(E.sum(r, x => x.pago)), brl(E.sum(r, x => x.saldo)), ""] });
 };
 const COLS_PAG = [{ k: "venc", t: "Vencimento", f: x => fmtD(x.venc) }, { k: "comp", t: "Competência", f: x => mesNome(E.mesDe(x.comp)) }, { k: "cat", t: "Categoria" }, { k: "desc", t: "Descrição" }, { k: "quem", t: "Fornecedor" }, { k: "valor", t: "Valor", n: 1, f: x => brl(x.valor) }, { k: "pago", t: "Pago", n: 1, f: x => brl(x.pago) }, { k: "saldo", t: "Saldo", n: 1, f: x => brl(x.saldo) }, { k: "sit", t: "Situação", f: x => pillSit(x.sit) }];
@@ -4818,7 +4831,8 @@ VIEWS.caixa = (v) => {
 async function alternarConciliado(m, btn) {
   if (!m) return; btn.disabled = true; const val = !m.conciliado, o = m.origem;
   try {
-    if (o.col === "atendimentos") { const a = S.atendimentos.find(x => x._id === o.id); const [, , n] = m.ref.split("|"); const recs = a.recebimentos.map(r => r.id !== o.sub ? r : n === "est" ? { ...r, estorno: { ...r.estorno, conciliado: val } } : { ...r, creditos: r.creditos.map(c => String(c.n) === n ? { ...c, conciliado: val } : c) }); await gravar("atendimentos", a._id, { recebimentos: recs }, `Conciliação ${val ? "marcada" : "desfeita"} ${a.codigo}`, a); }
+    if (SO_SIS && ["atendimentos", "titulos", "repasses"].includes(o.col)) await gravar("config", "conciliado", { [m.ref]: val }, `Conciliação ${val ? "marcada" : "desfeita"} ${fmtD(m.data)} ${brl(m.valor)}`, S.conciliadoRef ? {} : null);
+    else if (o.col === "atendimentos") { const a = S.atendimentos.find(x => x._id === o.id); const [, , n] = m.ref.split("|"); const recs = a.recebimentos.map(r => r.id !== o.sub ? r : n === "est" ? { ...r, estorno: { ...r.estorno, conciliado: val } } : { ...r, creditos: r.creditos.map(c => String(c.n) === n ? { ...c, conciliado: val } : c) }); await gravar("atendimentos", a._id, { recebimentos: recs }, `Conciliação ${val ? "marcada" : "desfeita"} ${a.codigo}`, a); }
     else if (o.col === "titulos") { const t = S.titulos.find(x => x._id === o.id); const est = m.ref.endsWith("|est"); const bs = t.baixas.map(b => b.id !== o.sub ? b : est ? { ...b, estorno: { ...b.estorno, conciliado: val } } : { ...b, conciliado: val }); await gravar("titulos", t._id, { baixas: bs }, `Conciliação ${val ? "marcada" : "desfeita"} ${t.descricao}`, t); }
     else if (o.col === "repasses") { const l = S.repasses.find(x => x._id === o.id); await gravar("repasses", l._id, m.ref.endsWith("|est") ? { estorno: { ...l.estorno, conciliado: val } } : { pagamento: { ...l.pagamento, conciliado: val } }, `Conciliação ${val ? "marcada" : "desfeita"} lote ${l.codigo}`, l); }
     else if (o.col === "movimentos") { const x = S.movimentos.find(y => y._id === o.id); const k = m.ref.endsWith("|o") ? "conciliadoOrigem" : m.ref.endsWith("|d") ? "conciliadoDestino" : "conciliado"; await gravar("movimentos", x._id, { [k]: val }, `Conciliação ${val ? "marcada" : "desfeita"}`, x); }
@@ -4835,15 +4849,15 @@ VIEWS.repasses = (v) => {
     return { a, data: a.data, cod: a.codigo, prof: a.profissional, serv: a.servico, mod: a.modalidade, preco: a.precoTabela, vig: a.tabelaVigencia, cobrado: a.valorCobrado, rec: E.recebido(a), base: (a.modalidade === E.MOD.CORT || a.modalidade === E.MOD.COMP) ? (a.repasseFixo / (a.repPct || 1)) : Math.min(E.recebido(a), a.valorCobrado), pctv: a.repPct, regra: a.regra, dev, pg, pend: E.r2(dev - pg), status: a.status, ativ };
   }).filter(x => x.ativ || Math.abs(x.pend) > 0.004);
   const porProf = profs.map(n => { const l = linhas.filter(x => x.prof === n); return { n, qtd: l.length, dev: E.sum(l, x => x.dev), pg: E.sum(l, x => x.pg), pend: E.sum(l, x => x.pend) }; }).filter(x => x.qtd);
-  v.innerHTML = `<h1>Repasses · ${esc(periodoTxt(p))}</h1><p class="lead">Política validada em 06/10/2026: repasse sobre o valor pago pelo paciente (a taxa da maquininha fica com a clínica), devido quando o paciente paga. Cortesia e componente de pacote são devidos na realização. Prazo de pagamento ao profissional: ${S.politicas.repasse?.diaPagamento ? "dia " + S.politicas.repasse.diaPagamento + " do mês seguinte" : "a definir (pendência)"}.</p>
+  v.innerHTML = `<h1>Repasses · ${esc(periodoTxt(p))}</h1><p class="lead">${CLUBE ? "Política validada em 06/10/2026: repasse" : "Regra cadastrada no sistema da clínica: repasse"} sobre o valor pago pelo paciente (a taxa da maquininha fica com a clínica), devido quando o paciente paga.${CLUBE ? " Cortesia e componente de pacote são devidos na realização." : ""} Prazo de pagamento ao profissional: ${S.politicas.repasse?.diaPagamento ? "dia " + S.politicas.repasse.diaPagamento + " do mês seguinte" : "a definir (pendência)"}.</p>
   <div class="panel"><h3>Resumo por profissional</h3><div id="rpRes"></div></div>
-  <h2>Demonstrativo</h2><div class="toolbar"><span class="help">Use o filtro de profissional no topo para gerar o demonstrativo individual.</span><span class="sp"></span><button id="rpCsv" type="button">Exportar demonstrativo (CSV)</button><button class="pri" id="rpLote" type="button"${S.filtros.prof ? "" : " disabled"}>Conferir pendências e criar lote</button></div><div class="panel" id="rpDem"></div>
+  <h2>Demonstrativo</h2><div class="toolbar"><span class="help">Use o filtro de profissional no topo para gerar o demonstrativo individual.</span><span class="sp"></span><button id="rpCsv" type="button">Exportar demonstrativo (CSV)</button>${SO_SIS ? "" : `<button class="pri" id="rpLote" type="button"${S.filtros.prof ? "" : " disabled"}>Conferir pendências e criar lote</button>`}</div>${SO_SIS ? avisoSis("O pagamento do repasse é registrado") : ""}<div class="panel" id="rpDem"></div>
   <h2>Lotes de pagamento</h2><div class="panel" id="rpLotes"></div>`;
   tabela($("rpRes"), [{ k: "n", t: "Profissional" }, { k: "qtd", t: "Atendimentos", n: 1 }, { k: "dev", t: "Devido", n: 1, f: x => brl(x.dev) }, { k: "pg", t: "Pago", n: 1, f: x => brl(x.pg) }, { k: "pend", t: "Pendente", n: 1, f: x => `<b style="color:var(--${x.pend < 0 ? "bad" : "fg"})">${x.pend < 0 ? "a recuperar " + brl(-x.pend) : brl(x.pend)}</b>` }], porProf, { search: false, empty: "Sem repasses no período.", foot: r => ["Total", int(E.sum(r, x => x.qtd)), brl(E.sum(r, x => x.dev)), brl(E.sum(r, x => x.pg)), brl(E.sum(r, x => x.pend))] });
   const cols = [{ k: "data", t: "Data", f: x => fmtD(x.data) }, { k: "cod", t: "Atendimento" }, { k: "prof", t: "Profissional" }, { k: "serv", t: "Serviço" }, { k: "mod", t: "Modalidade" }, { k: "preco", t: "Preço vigente", n: 1, f: x => `${brl(x.preco)}<br><span class="help">tabela ${fmtD(x.vig)}</span>` }, { k: "cobrado", t: "Cobrado", n: 1, f: x => brl(x.cobrado) }, { k: "rec", t: "Recebido", n: 1, f: x => brl(x.rec) }, { k: "base", t: "Base", n: 1, f: x => brl(x.base) }, { k: "pctv", t: "%", n: 1, f: x => pct(x.pctv) }, { k: "dev", t: "Devido", n: 1, f: x => brl(x.dev) }, { k: "pg", t: "Pago", n: 1, f: x => brl(x.pg) }, { k: "pend", t: "Pendente", n: 1, f: x => `<b>${brl(x.pend)}</b>` }, { k: "status", t: "Status", f: x => x.status === "Cancelado" ? '<span class="pill nt">Cancelado</span>' : x.mod === E.MOD.RET ? '<span class="pill nt">Retorno</span>' : x.mod === E.MOD.CORT ? '<span class="pill wn">Cortesia</span>' : (x.a.recebimentos || []).some(r => r.estorno) ? '<span class="pill bd">Com estorno</span>' : "" }];
   tabela($("rpDem"), cols, linhas, { sort: "data", onRow: x => detalheAtendimento(x.a), foot: r => ["Total", "", "", "", "", "", brl(E.sum(r, x => x.cobrado)), brl(E.sum(r, x => x.rec)), "", "", brl(E.sum(r, x => x.dev)), brl(E.sum(r, x => x.pg)), brl(E.sum(r, x => x.pend)), ""] });
   $("rpCsv").onclick = () => baixarCSV(`repasses_${S.filtros.prof || "todos"}_${p.de}_${p.ate}.csv`, [["Data", "Atendimento", "Profissional", "Serviço", "Modalidade", "Vigência", "Preço vigente", "Cobrado", "Recebido", "Base", "%", "Regra", "Devido", "Pago", "Pendente", "Status"], ...linhas.map(x => [fmtD(x.data), x.cod, x.prof, x.serv, x.mod, fmtD(x.vig), num(x.preco), num(x.cobrado), num(x.rec), num(x.base), num(x.pctv * 100), x.regra, num(x.dev), num(x.pg), num(x.pend), x.status])]);
-  $("rpLote").onclick = () => {
+  if ($("rpLote")) $("rpLote").onclick = () => {
     const pend = linhas.filter(x => x.prof === S.filtros.prof && Math.abs(x.pend) > 0.004), tot = E.r2(E.sum(pend, x => x.pend));
     if (!pend.length) { toast("Nada pendente para este profissional."); return; }
     abrir(`Conferência · ${S.filtros.prof}`, `<p>${pend.length} atendimento(s), total <b>${brl(tot)}</b>${tot < 0 ? " (crédito da clínica a descontar)" : ""}. Ao criar, o lote fica como <b>Conferido</b> e precisa de aprovação de um editor antes do pagamento.</p>`, [{ t: "Cancelar", f: () => dlg.close() }, { t: "Criar lote conferido", pri: true, f: async () => {
@@ -4851,7 +4865,7 @@ VIEWS.repasses = (v) => {
       try { await gravar("repasses", S.db.collection("repasses").doc().id, { codigo: rid("LR"), profissional: S.filtros.prof, periodo: `${p.de}..${p.ate}`, itens, valor: tot, status: "Conferido", conferidoPor: S.uid, conferidoEm: new Date().toISOString() }, `Lote de repasse ${S.filtros.prof} ${brl(tot)}`); dlg.close(); toast("Lote conferido criado"); } catch (e) { toast(erroMsg(e)); }
     } }]);
   };
-  tabela($("rpLotes"), [{ k: "codigo", t: "Lote" }, { k: "profissional", t: "Profissional" }, { k: "periodo", t: "Período" }, { k: "valor", t: "Valor", n: 1, f: l => brl(l.valor) }, { k: "status", t: "Status", f: l => `<span class="pill ${l.estorno ? "bd" : l.status === "Pago" ? "ok" : "wn"}">${l.estorno ? "Estornado" : esc(l.status)}</span>` }, { k: "acao", t: "", f: l => l.estorno ? "" : l.status === "Conferido" ? `<button class="sm" data-apr="${l._id}" type="button">Aprovar</button> <button class="sm" data-exc="${l._id}" type="button">Desfazer</button>` : l.status === "Aprovado" ? `<button class="sm pri" data-pag="${l._id}" type="button">Registrar pagamento</button>` : `<button class="sm" data-estl="${l._id}" type="button">Estornar</button>` }], [...S.repasses].sort((a, b) => (b.criadoEm || "").localeCompare(a.criadoEm || "")), { empty: "Nenhum lote criado." });
+  tabela($("rpLotes"), [{ k: "codigo", t: "Lote" }, { k: "profissional", t: "Profissional" }, { k: "periodo", t: "Período" }, { k: "valor", t: "Valor", n: 1, f: l => brl(l.valor) }, { k: "status", t: "Status", f: l => `<span class="pill ${l.estorno ? "bd" : l.status === "Pago" ? "ok" : "wn"}">${l.estorno ? "Estornado" : esc(l.status)}</span>` }, { k: "acao", t: "", f: l => l.estorno || l.origem === "sistema" ? "" : l.status === "Conferido" ? `<button class="sm" data-apr="${l._id}" type="button">Aprovar</button> <button class="sm" data-exc="${l._id}" type="button">Desfazer</button>` : l.status === "Aprovado" ? `<button class="sm pri" data-pag="${l._id}" type="button">Registrar pagamento</button>` : `<button class="sm" data-estl="${l._id}" type="button">Estornar</button>` }], [...S.repasses].sort((a, b) => (b.criadoEm || "").localeCompare(a.criadoEm || "")), { empty: "Nenhum lote criado." });
   const L = (id) => S.repasses.find(x => x._id === id);
   $("rpLotes").querySelectorAll("button[data-apr]").forEach(b => b.onclick = async () => { const l = L(b.dataset.apr); try { await gravar("repasses", l._id, { status: "Aprovado", aprovadoPor: S.uid, aprovadoEm: new Date().toISOString() }, `Lote ${l.codigo} aprovado${l.conferidoPor === S.uid ? " (mesma pessoa que conferiu)" : ""}`, l); toast("Lote aprovado"); } catch (e) { toast(erroMsg(e)); } });
   $("rpLotes").querySelectorAll("button[data-exc]").forEach(b => b.onclick = async () => { const l = L(b.dataset.exc); try { await gravar("repasses", l._id, { status: "Desfeito", estorno: { data: hoje, motivo: "Lote desfeito antes do pagamento", por: S.uid } }, `Lote ${l.codigo} desfeito`, l); toast("Lote desfeito"); } catch (e) { toast(erroMsg(e)); } });
@@ -4917,10 +4931,10 @@ VIEWS.resultado = (v) => {
   const orc = proj ? proj.meses.filter(m => m.mes >= p.de && m.mes <= p.ate) : [];
   const orcRb = orc.length ? E.sum(orc, m => m.rb) : null, orcRes = orc.length ? E.sum(orc, m => m.res) : null;
   const meta = (() => { let s = 0, ok = false; let m = p.de; while (m <= p.ate) { if (S.metas[m]) { s += S.metas[m].receita; ok = true; } m = E.addMes(m, 1); } return ok ? s : null; })();
-  const L = [["Receita bruta", D.bruta, "Atendimentos realizados + títulos a receber por competência"], ["  Atendimentos", D.recAt, "Σ valor cobrado", "sub"], ["  Mensalidades e outras receitas", D.recTit, "Σ títulos a receber", "sub"],
-    ["(−) Tributos " + (D.tributosFonte === "estimado" ? "(estimados " + pct(S.politicas.tributosPct) + ")" : "(registrados)"), -D.tributos, D.tributosFonte === "estimado" ? "Hipótese até o contador definir o regime" : "Títulos da categoria Tributos"], ["(−) Taxas de meios de pagamento", -D.taxas, "Taxa de cada recebimento, pela data da venda"],
+  const L = [["Receita bruta", D.bruta, "Atendimentos realizados + títulos a receber por competência"], ["  Atendimentos", D.recAt, "Σ valor cobrado", "sub"], [CLUBE ? "  Mensalidades e outras receitas" : "  Outras receitas", D.recTit, "Σ títulos a receber", "sub"],
+    ["(−) Tributos " + (D.tributosFonte === "estimado" ? "(estimados " + pct(S.politicas.tributosPct) + ")" : "(registrados)"), -D.tributos, D.tributosFonte === "estimado" ? (S.politicas.tributosRegra === "maior" ? "Alíquotas da configuração fiscal do sistema" : "Hipótese até o contador definir o regime") : "Títulos da categoria Tributos"], ["(−) Taxas de meios de pagamento", -D.taxas, "Taxa de cada recebimento, pela data da venda"],
     ["= Receita líquida", D.liquida, "", "tot"], ["(−) Repasses a profissionais", -D.repasses, "Provisão sobre a receita reconhecida (percentual gravado em cada atendimento) + cortesias e componentes"], ["(−) Custos diretos", -D.diretos, "Materiais de enfermagem e telelaudo"],
-    ["= Margem de contribuição", D.mc, pct(D.mcPct) + " da receita bruta", "tot"], ["(−) Despesas fixas", -D.fixas, "Títulos a pagar exceto custos diretos, tributos e investimento"], ["(−) Pró-labore e despesas pagas pelas sócias", -(D.prolabore + D.despPessoal), "Sócias"],
+    ["= Margem de contribuição", D.mc, pct(D.mcPct) + " da receita bruta", "tot"], ["(−) Despesas fixas", -D.fixas, "Títulos a pagar exceto custos diretos, tributos e investimento"], ...(gPodeVer("socias") ? [["(−) Pró-labore e despesas pagas pelas sócias", -(D.prolabore + D.despPessoal), "Sócias"]] : []),
     ["= Resultado operacional (EBITDA gerencial)", D.resultado, "Fórmula: margem de contribuição − despesas fixas − pró-labore", "tot"], ["(−) Depreciação estimada", -D.depreciacao, "Hipótese contábil: CAPEX ÷ vida útil, a validar com o contador"], ["= Resultado após depreciação", D.resultadoAposDep, "Antes de IR/CSLL e resultado financeiro", "tot"]];
   v.innerHTML = `<h1>Resultado e DRE · ${esc(periodoTxt(p))}</h1><p class="lead">DRE gerencial por competência. Aportes, empréstimos, distribuições e investimentos não entram aqui; aparecem no caixa. A ponte mostra por que o resultado difere do caixa.</p>${avisoFiltro()}
   <div class="grid two"><div class="panel tbl"><table><thead><tr><th>DRE gerencial</th><th class="n">Realizado</th><th>Como é calculado</th></tr></thead><tbody>${L.map(l => `<tr class="${l[3] || ""}"><td>${esc(l[0])}</td><td class="n">${brl(l[1])}</td><td class="help">${esc(l[2])}</td></tr>`).join("")}</tbody></table></div>
@@ -5095,26 +5109,26 @@ function formSocia() {
 
 /* ---------- TABELA DE REPASSE (preços e percentuais versionados) ---------- */
 VIEWS.tabela = (v) => {
-  const ed = S.canEdit !== false, versoes = [...S.tabelas].sort((a, b) => b.vigencia.localeCompare(a.vigencia));
+  const ed = S.canEdit !== false && !SO_SIS, versoes = [...S.tabelas].sort((a, b) => b.vigencia.localeCompare(a.vigencia));
   if (!S._verTab || !S.tabelas.some(t => t.vigencia === S._verTab)) S._verTab = tabAtual()?.vigencia;
   const t = S.tabelas.find(x => x.vigencia === S._verTab), usada = S.atendimentos.some(a => a.tabelaVigencia === t.vigencia), editavel = ed && !(t.vigencia <= hoje && usada);
   v.innerHTML = `<h1>Tabela de Repasse</h1><p class="lead">Preço de cada serviço e a parte que vai para o profissional, em percentual e em reais. Cada alteração de preço vale a partir de uma data de vigência; atendimentos já registrados guardam os valores da data em que aconteceram.</p>
   <div class="toolbar"><label class="fl" style="flex-direction:row;align-items:center;gap:6px">Versão <select id="tbVer" style="width:auto">${versoes.map(x => `<option value="${x.vigencia}"${x.vigencia === t.vigencia ? " selected" : ""}>vigente desde ${fmtD(x.vigencia)}${x === tabAtual() ? " (atual)" : x.vigencia > hoje ? " (futura)" : ""}</option>`).join("")}</select></label>
-  <span class="help">${usada ? "Versão já usada em atendimentos: para mudar preços, crie uma nova versão." : "Versão ainda sem atendimentos: pode ser editada."}</span><span class="sp"></span>
-  ${ed ? `<button id="tbNovaV" type="button">Nova versão (reajuste)</button>${editavel ? '<button class="pri" id="tbNovoS" type="button">Cadastrar serviço</button>' : ""}` : '<span class="help">Somente leitura: só editores alteram a tabela.</span>'}</div>
+  <span class="help">${SO_SIS ? "Preços e percentuais vêm do cadastro do sistema da clínica." : usada ? "Versão já usada em atendimentos: para mudar preços, crie uma nova versão." : "Versão ainda sem atendimentos: pode ser editada."}</span><span class="sp"></span>
+  ${ed ? `<button id="tbNovaV" type="button">Nova versão (reajuste)</button>${editavel ? '<button class="pri" id="tbNovoS" type="button">Cadastrar serviço</button>' : ""}` : SO_SIS ? "" : '<span class="help">Somente leitura: só editores alteram a tabela.</span>'}</div>
   <div class="panel" id="tbLista"></div>
-  <h2>Mensalidades do Clube CMA+</h2><div class="panel" id="tbPlanos"></div>
-  <p class="help">Regras confirmadas: médicos 60% no particular e 70% no CMA+; psicologia e fonoaudiologia 70%; enfermagem, ECG e domiciliar sem repasse percentual. Pacotes: cada profissional recebe o repasse do componente que realizou, pela tabela da modalidade da venda.</p>`;
+  ${CLUBE ? `<h2>Mensalidades do Clube CMA+</h2><div class="panel" id="tbPlanos"></div>
+  <p class="help">Regras confirmadas: médicos 60% no particular e 70% no CMA+; psicologia e fonoaudiologia 70%; enfermagem, ECG e domiciliar sem repasse percentual. Pacotes: cada profissional recebe o repasse do componente que realizou, pela tabela da modalidade da venda.</p>` : ""}`;
   $("tbVer").onchange = (e) => { S._verTab = e.target.value; render(); };
-  tabela($("tbLista"), [{ k: "grupo", t: "Grupo" }, { k: "servico", t: "Serviço" }, { k: "particular", t: "Particular", n: 1, f: s => brl(s.particular) }, { k: "cma", t: "CMA+", n: 1, f: s => brl(s.cma) }, { k: "desc", t: "Desconto CMA+", n: 1, f: s => s.particular ? pct(1 - s.cma / s.particular) : "—" },
+  tabela($("tbLista"), [{ k: "grupo", t: "Grupo" }, { k: "servico", t: "Serviço" }, { k: "particular", t: "Particular", n: 1, f: s => brl(s.particular) }, ...(CLUBE ? [{ k: "cma", t: "CMA+", n: 1, f: s => brl(s.cma) }, { k: "desc", t: "Desconto CMA+", n: 1, f: s => s.particular ? pct(1 - s.cma / s.particular) : "—" }] : []),
     { k: "rp", t: "Repasse particular", n: 1, f: s => s.grupo === "Pacote" ? "por componente" : s.repParticular ? `${pct(s.repParticular)}<br><b>${brl(s.particular * s.repParticular)}</b>` : '<span class="pill nt">Próprio</span>' },
-    { k: "rc", t: "Repasse CMA+", n: 1, f: s => s.grupo === "Pacote" ? "por componente" : s.repCma ? `${pct(s.repCma)}<br><b>${brl(s.cma * s.repCma)}</b>` : '<span class="pill nt">Próprio</span>' },
-    { k: "cl", t: "Fica na clínica (part. / CMA+)", n: 1, f: s => { const rp = s.grupo === "Pacote" ? repPacote(t, s, false) : s.particular * s.repParticular, rc = s.grupo === "Pacote" ? repPacote(t, s, true) : s.cma * s.repCma; return `${brl(s.particular - rp)}<br><span class="help">${brl(s.cma - rc)}</span>`; } },
+    ...(CLUBE ? [{ k: "rc", t: "Repasse CMA+", n: 1, f: s => s.grupo === "Pacote" ? "por componente" : s.repCma ? `${pct(s.repCma)}<br><b>${brl(s.cma * s.repCma)}</b>` : '<span class="pill nt">Próprio</span>' }] : []),
+    { k: "cl", t: CLUBE ? "Fica na clínica (part. / CMA+)" : "Fica na clínica", n: 1, f: s => { const rp = s.grupo === "Pacote" ? repPacote(t, s, false) : s.particular * s.repParticular, rc = s.grupo === "Pacote" ? repPacote(t, s, true) : s.cma * s.repCma; return brl(s.particular - rp) + (CLUBE ? `<br><span class="help">${brl(s.cma - rc)}</span>` : ""); } },
     { k: "comp", t: "Componentes", wrap: 1, f: s => esc((s.componentes || []).map(c => `${c.qtd}× ${c.servico}`).join(", ")) },
     { k: "ativo", t: "Situação", f: s => s.ativo === false ? '<span class="pill nt">Inativo</span>' : '<span class="pill ok">Ativo</span>' },
     ...(editavel ? [{ k: "ed", t: "", f: s => `<button class="sm" data-sv="${esc(s.id)}" type="button">Editar</button>` }] : [])], t.servicos || [], {});
   $("tbLista").querySelectorAll("button[data-sv]").forEach(b => b.onclick = () => editarServico(t, b.dataset.sv));
-  tabela($("tbPlanos"), [{ k: "plano", t: "Plano" }, { k: "pessoas", t: "Pessoas" }, { k: "mensalidade", t: "Mensalidade", n: 1, f: p => brl(p.mensalidade) }, { k: "anual", t: "Anual", n: 1, f: p => brl(p.anual) }, { k: "dependente", t: "Dependente adicional", n: 1, f: p => p.dependente ? brl(p.dependente) : "—" }], t.planos || [], { search: false });
+  if ($("tbPlanos")) tabela($("tbPlanos"), [{ k: "plano", t: "Plano" }, { k: "pessoas", t: "Pessoas" }, { k: "mensalidade", t: "Mensalidade", n: 1, f: p => brl(p.mensalidade) }, { k: "anual", t: "Anual", n: 1, f: p => brl(p.anual) }, { k: "dependente", t: "Dependente adicional", n: 1, f: p => p.dependente ? brl(p.dependente) : "—" }], t.planos || [], { search: false });
   if ($("tbNovaV")) $("tbNovaV").onclick = () => abrirForm("Nova versão da tabela", [{ id: "nV", label: "Vigente a partir de", type: "date", value: E.addDias(hoje, 1), required: true, help: "Começa como cópia da versão selecionada; depois edite os preços." }, { id: "nN", label: "Motivo do reajuste", required: true, wide: true }], "Criar versão", async (x) => {
     if (S.tabelas.some(z => z.vigencia === x.nV)) return { erro: "Já existe versão com essa data." };
     if (S.atendimentos.some(a => a.data >= x.nV)) return { erro: "Há atendimentos a partir dessa data. Use uma vigência posterior ao último atendimento." };
@@ -5169,21 +5183,21 @@ VIEWS.config = (v) => {
   const fixo = (l, t) => `<tr><td>${esc(l)}</td><td>${t}</td></tr>`;
   v.innerHTML = `<h1>Configurações do sistema</h1><p class="lead">Parâmetros que controlam o funcionamento de cada página. Preços e percentuais de repasse ficam em <b>Tabela de Repasse</b>. Regras confirmadas pela gestão aparecem travadas.</p>${ed ? "" : '<div class="notice">Somente leitura: só editores alteram configurações.</div>'}
   ${sec("geral", "Equipe e sociedade", "Todas as páginas", `<form class="f">${area("cfProf", "Profissionais (aparecem em Atendimentos, Repasses e filtros)", P.profissionais)}</form><div class="tbl"><table><tbody>${(P.socias || []).map(s => fixo(s.nome, `${pct(s.cota)} de participação <span class="pill nt">confirmado</span>`)).join("")}</tbody></table></div>`, true)}
-  ${sec("atend", "Atendimentos", "Atendimentos · Contas a Receber", `<form class="f">${campo("cfAtraso", "Atendimento sem pagamento é considerado vencido após (dias)", cfg("diasAtrasoAtendimento", 7), "number", "Usado nos alertas e nas faixas de atraso.", ' min="1" step="1"')}</form><div class="tbl"><table><tbody>${fixo("Prazo do retorno sem cobrança", `${P.retornoDias || 15} dias, mesma queixa, mesmo profissional <span class="pill nt">regra confirmada</span>`)}${fixo("Cortesia de fidelidade", 'Só consulta médica, 12 mensalidades pagas, repasse de 70% do preço CMA+ <span class="pill nt">regra confirmada</span>')}${fixo("Dados do paciente", "Somente iniciais ou nº de prontuário; exportações sem nome")}</tbody></table></div>`, true)}
-  ${sec("cma", "Clube CMA+", "CMA+ · Contas a Receber", `<form class="f">${campo("cfInad", "Suspender a tabela CMA+ após atraso de (dias)", cfg("diasInadimplenciaCma", 30), "number", "Texto do alerta de cobrança; a tabela CMA+ exige contrato adimplente.", ' min="1" step="1"')}</form><p class="help">Mensalidades e planos ficam na Tabela de Repasse (por versão).</p>`, true)}
+  ${sec("atend", "Atendimentos", "Atendimentos · Contas a Receber", `<form class="f">${campo("cfAtraso", "Atendimento sem pagamento é considerado vencido após (dias)", cfg("diasAtrasoAtendimento", 7), "number", "Usado nos alertas e nas faixas de atraso.", ' min="1" step="1"')}</form><div class="tbl"><table><tbody>${fixo("Prazo do retorno sem cobrança", `${P.retornoDias || 15} dias, mesma queixa, mesmo profissional <span class="pill nt">regra confirmada</span>`)}${!CLUBE ? "" : fixo("Cortesia de fidelidade", 'Só consulta médica, 12 mensalidades pagas, repasse de 70% do preço CMA+ <span class="pill nt">regra confirmada</span>')}${fixo("Dados do paciente", "Somente iniciais ou nº de prontuário; exportações sem nome")}</tbody></table></div>`, true)}
+  ${!CLUBE ? "" : sec("cma", "Clube CMA+", "CMA+ · Contas a Receber", `<form class="f">${campo("cfInad", "Suspender a tabela CMA+ após atraso de (dias)", cfg("diasInadimplenciaCma", 30), "number", "Texto do alerta de cobrança; a tabela CMA+ exige contrato adimplente.", ' min="1" step="1"')}</form><p class="help">Mensalidades e planos ficam na Tabela de Repasse (por versão).</p>`, true)}
   ${sec("pagar", "Contas a Pagar", "Contas a Pagar · DRE", `<form class="f">${area("cfCC", "Centros de custo", centros())}${area("cfCat", "Categorias de despesa adicionais", cfg("categoriasDespesaExtras", []), "Entram como despesa fixa na DRE. As categorias-base (tributos, investimento, materiais, telelaudo etc.) têm tratamento próprio e não podem ser removidas.")}</form>`, true)}
   ${sec("caixa", "Contas financeiras", "Caixa · Conciliação", `<div class="tbl"><table><thead><tr><th>Código</th><th>Nome</th><th>Tipo</th><th class="n">Saldo inicial</th><th>Data do saldo inicial</th></tr></thead><tbody>${(P.contas || []).map((c, i) => `<tr><td><code>${esc(c.id)}</code></td><td><input id="ctN${i}" value="${esc(c.nome)}"${dis}></td><td><input id="ctT${i}" value="${esc(c.tipo || "")}"${dis}></td><td class="n"><input id="ctS${i}" type="number" step="0.01" value="${c.saldoInicial || 0}"${dis} style="max-width:130px"></td><td><input id="ctD${i}" type="date" value="${esc(c.dataSaldoInicial || "")}"${dis}></td></tr>`).join("")}</tbody></table></div>
     <form class="f" style="margin-top:8px">${campo("cfConc", "Alertar movimentos não conciliados após (dias)", cfg("diasAlertaConciliacao", 10), "number", "", ' min="1" step="1"')}${ed ? campo("ctNova", "Nova conta (nome)", "", "text", "Deixe vazio para não criar.") : ""}</form>`, true)}
   ${sec("taxas", "Meios de pagamento e taxas", "Atendimentos · Caixa · DRE", `<div class="tbl"><table><thead><tr><th>Meio</th><th>Parcelas</th><th class="n">Taxa (%)</th><th class="n">Crédito em (dias)</th><th>Origem</th></tr></thead><tbody>${(P.taxas || []).map((t, i) => `<tr><td>${esc(t.meio)}</td><td>${t.de === t.ate ? t.de : `${t.de} a ${t.ate}`}</td><td class="n"><input id="txP${i}" type="number" step="0.01" min="0" value="${(t.pct * 100).toFixed(2)}"${dis} style="max-width:100px"></td><td class="n"><input id="txD${i}" type="number" step="1" min="0" value="${t.prazo}"${dis} style="max-width:90px"></td><td><label class="fl ck"><input id="txE${i}" type="checkbox"${t.estimada ? " checked" : ""}${dis}>Estimada</label></td></tr>`).join("")}</tbody></table></div><p class="help">Desmarque “Estimada” quando a taxa vier do contrato da maquininha. No crédito parcelado, cada parcela é creditada a cada 30 dias.</p>`, true)}
-  ${sec("rep", "Repasses", "Repasses", `<form class="f">${campo("cfDia", "Dia do mês para pagar o repasse (vazio = a definir)", P.repasse?.diaPagamento ?? "", "number", "Usado na previsão de caixa e no texto da página.", ' min="1" max="28" step="1"')}</form><div class="tbl"><table><tbody>${fixo("Percentuais", 'Médicos 60% particular / 70% CMA+; psicologia e fono 70%; enfermagem própria sem repasse <span class="pill nt">regra confirmada</span>')}${fixo("Base", 'Valor pago pelo paciente, após desconto; taxa da maquininha fica com a clínica <span class="pill nt">decisão de 06/10/2026</span>')}${fixo("Quando é devido", 'Quando o paciente paga, inclusive parcelado <span class="pill nt">decisão de 06/10/2026</span>')}${fixo("Pacotes", 'Soma dos repasses dos componentes <span class="pill nt">decisão de 06/10/2026</span>')}${fixo("Aprovação", "Lote conferido → aprovado por editor → pagamento registrado com data e conta")}</tbody></table></div>`, true)}
-  ${sec("dre", "Resultado e DRE", "Resultado e DRE · Visão Geral · Sócias", `<form class="f">${campo("cfTrib", "Tributos estimados (% da receita bruta)", ((P.tributosPct || 0) * 100).toFixed(2), "number", "Hipótese até o contador definir o regime. Quando houver título de Tributos no mês, ele substitui a estimativa.", ' step="0.01" min="0"')}${campo("cfDep", "Depreciação mensal estimada (R$)", P.depreciacaoMensal || 0, "number", "Equipamentos em 60 meses + obra em 120 meses (hipótese contábil).", ' step="0.01" min="0"')}</form>`, true)}
-  ${sec("proj", "Projeções", "Projeções · Visão Geral", `<p class="help">As premissas (ocupação, preços, CMA+, custos fixos, investimento) são editadas na própria página Projeções, pelo simulador, e gravadas como premissa base. Origem: planilha GESTAO_FINANCEIRA_CMA_2026.xlsx v2.0.</p>`, false)}
+  ${sec("rep", "Repasses", "Repasses", `<form class="f">${campo("cfDia", "Dia do mês para pagar o repasse (vazio = a definir)", P.repasse?.diaPagamento ?? "", "number", "Usado na previsão de caixa e no texto da página.", ' min="1" max="28" step="1"')}</form><div class="tbl"><table><tbody>${fixo("Percentuais", CLUBE ? 'Médicos 60% particular / 70% CMA+; psicologia e fono 70%; enfermagem própria sem repasse <span class="pill nt">regra confirmada</span>' : "Os do cadastro do sistema da clínica (veja a Tabela de Repasse)")}${fixo("Base", 'Valor pago pelo paciente, após desconto; taxa da maquininha fica com a clínica' + (CLUBE ? ' <span class="pill nt">decisão de 06/10/2026</span>' : ""))}${fixo("Quando é devido", 'Quando o paciente paga, inclusive parcelado' + (CLUBE ? ' <span class="pill nt">decisão de 06/10/2026</span>' : ""))}${!CLUBE ? "" : fixo("Pacotes", 'Soma dos repasses dos componentes <span class="pill nt">decisão de 06/10/2026</span>')}${fixo("Aprovação", SO_SIS ? "Pagamento e baixa no sistema da clínica" : "Lote conferido → aprovado por editor → pagamento registrado com data e conta")}</tbody></table></div>`, true)}
+  ${sec("dre", "Resultado e DRE", "Resultado e DRE · Visão Geral · Sócias", `<form class="f">${campo("cfTrib", "Tributos estimados (% da receita bruta)", ((P.tributosPct || 0) * 100).toFixed(2), "number", P.tributosRegra === "maior" ? "Soma das alíquotas cadastradas na configuração fiscal do sistema. Se os tributos lançados no mês passarem dessa conta, valem os lançados." : "Hipótese até o contador definir o regime. Quando houver título de Tributos no mês, ele substitui a estimativa.", ' step="0.01" min="0"')}${campo("cfDep", "Depreciação mensal estimada (R$)", P.depreciacaoMensal || 0, "number", "Equipamentos em 60 meses + obra em 120 meses (hipótese contábil).", ' step="0.01" min="0"')}</form>`, true)}
+  ${!gPodeVer("projecoes") ? "" : sec("proj", "Projeções", "Projeções · Visão Geral", `<p class="help">As premissas (ocupação, preços, CMA+, custos fixos, investimento) são editadas na própria página Projeções, pelo simulador, e gravadas como premissa base. Origem: planilha GESTAO_FINANCEIRA_CMA_2026.xlsx v2.0.</p>`, false)}
   ${sec("fech", "Fechamento mensal", "Todas as páginas com lançamentos", `<div class="toolbar">${ed ? `<button id="cfFecha" type="button">Fechar ${esc(mesNome(S.filtros.ate))}</button><button id="cfReabre" type="button">Reabrir ${esc(mesNome(S.filtros.ate))}</button>` : ""}<span class="help">O mês do filtro “Até” é o mês afetado. Mês fechado bloqueia lançamentos com data nele; reabrir exige justificativa.</span></div><div id="cfFech"></div>`, false)}
   ${ed ? sec("aud", "Trilha de auditoria", "Todas as páginas", '<div class="toolbar"><input type="date" id="cfAudD" style="width:auto"><button id="cfAud" type="button">Carregar</button></div><div id="cfAudL"><div class="empty">Escolha o dia e carregue.</div></div>', false) : ""}
-  ${ed ? sec("integ", "Integração com o sistema do CMA", "Atendimentos · Contas a Receber · CMA+ · Repasses", `<p class="help" style="margin-top:0">O sistema do CMA (agenda, pacientes, clube e cobranças) gera um <b>pacote</b> com atendimentos, recebimentos, contratos e mensalidades. Importe aqui: o painel recalcula cada atendimento pela Tabela de Repasse, recusa o que estiver diferente ou em mês fechado e nunca duplica (reimportar o mesmo arquivo não muda nada). Nomes, CPF e telefone de pacientes não vêm no pacote.</p>
+  ${ed && !SO_SIS ? sec("integ", "Integração com o sistema do CMA", "Atendimentos · Contas a Receber · CMA+ · Repasses", `<p class="help" style="margin-top:0">O sistema do CMA (agenda, pacientes, clube e cobranças) gera um <b>pacote</b> com atendimentos, recebimentos, contratos e mensalidades. Importe aqui: o painel recalcula cada atendimento pela Tabela de Repasse, recusa o que estiver diferente ou em mês fechado e nunca duplica (reimportar o mesmo arquivo não muda nada). Nomes, CPF e telefone de pacientes não vêm no pacote.</p>
     <div class="toolbar"><label class="btn" style="cursor:pointer"><input type="file" id="igArq" accept=".json,application/json" style="display:none">Escolher pacote do sistema (.json)</label><button id="igTab" type="button">Baixar tabela para o sistema</button><span class="help">Baixe a tabela sempre que mudar preço, percentual, profissional, conta ou taxa — e envie ao sistema pela função atualizar-tabela.</span></div>
     <div id="igRes">${S.igMsg || ""}</div>`, false) : ""}
-  ${ed ? sec("bk", "Backup e exportação para a planilha", "Sistema", '<div class="toolbar"><button id="cfBk" type="button">Baixar backup completo (JSON)</button></div><p class="help">Arquivos CSV na mesma ordem das colunas azuis da planilha GESTAO_FINANCEIRA_CMA_2026.xlsx v2.0. Cole a partir da coluna A de cada aba (estornos: coluna M de Recebimentos). IDs repetidos aparecem como “ID duplicado” na planilha.</p><div class="toolbar">' + EXPORTS.map((x, i) => `<button class="sm" type="button" data-exp="${i}">${esc(x.t)}</button>`).join("") + "</div>", false) : ""}`;
+  ${ed ? sec("bk", "Backup e exportação para a planilha", "Sistema", '<div class="toolbar"><button id="cfBk" type="button">Baixar backup completo (JSON)</button></div><p class="help">' + (CLUBE ? "Arquivos CSV na mesma ordem das colunas azuis da planilha GESTAO_FINANCEIRA_CMA_2026.xlsx v2.0. Cole a partir da coluna A de cada aba (estornos: coluna M de Recebimentos). IDs repetidos aparecem como “ID duplicado” na planilha." : "Arquivos CSV para abrir no Excel.") + '</p><div class="toolbar">' + EXPORTS.map((x, i) => !CLUBE && /CMA\+|Sócias/.test(x.t) ? "" : `<button class="sm" type="button" data-exp="${i}">${esc(CLUBE ? x.t : x.t.replace(/ \(.*/, ""))}</button>`).join("") + "</div>", false) : ""}`;
   const linhas = (id) => $(id).value.split("\n").map(s => s.trim()).filter(Boolean);
   const salvar = {
     geral: () => ({ profissionais: linhas("cfProf") }),
@@ -5261,19 +5275,20 @@ async function carregarAuditoria() {
 const lista = (snap) => snap.docs.map(d => ({ _id: d.id, ...d.data() }));
 function setStatus(t) { const el = $("status"); el.hidden = !t; el.textContent = t || ""; }
 async function iniciar() {
-  initFiltros(); try { const t = localStorage.getItem("cma-fin2-tab"); if (t && todasAreas().some(a => a[0] === t)) S.tab = t; else S.tab = "c_hoje"; } catch (e) { S.tab = "c_hoje"; }
+  initFiltros(); try { const t = localStorage.getItem(chaveLocal("cma-fin2-tab")); if (t && todasAreas().some(a => a[0] === t)) S.tab = t; else S.tab = "c_hoje"; } catch (e) { S.tab = "c_hoje"; }
   montarTopo(); montarNav();
   const db = await window.claude?.use?.("db");
   if (!db) { setStatus("Não foi possível abrir os dados da clínica. Recarregue a página ou entre de novo."); return; }
   S.db = db;
   try { const user = await window.claude.use("user"); if (user) { S.uid = await user.id(); S.canEdit = await user.canEdit(); S.canWrite = await user.can("data.write"); try { S.nome = (await user.profiles([S.uid]))[S.uid]?.name || ""; } catch (e) {} } } catch (e) {}
   try { DL = await window.claude.use("downloads"); } catch (e) { DL = null; }
-  $("who").innerHTML = S.canEdit ? `<b id="whoNome">${esc(S.nome || "Gestão")}</b>Acesso completo` : S.canWrite === false ? "Acesso de leitura." : "Acesso de <b>Colaborador</b>: atendimentos, contas e CMA+. Caixa, repasses, resultado, projeções, investimentos e sócias são restritos a editores.";
+  $("who").innerHTML = S.canEdit ? `<b id="whoNome">${esc(S.nome || "Gestão")}</b>Acesso completo` : S.canWrite === false ? "Acesso de leitura." : `Acesso de <b>Colaborador</b>: atendimentos${CLUBE ? ", contas e CMA+. Caixa, repasses, resultado, projeções, investimentos e sócias" : " e contas. Caixa, repasses e resultado"} são restritos a editores.`;
   montarNav();
   const onErr = (e) => { console.error("leitura", e); if (e?.code !== "revoked") { setStatus("Não foi possível carregar parte dos dados. Verifique a internet e recarregue a página."); return; } if (e?.code === "revoked") setStatus("Seu acesso a estes dados foi encerrado. Entre de novo."); };
   const marca = (k) => { S.atualizado[k] = new Date().toISOString(); };
   db.collection("tabelas").onSnapshot(s => { S.tabelas = lista(s).sort((a, b) => a.vigencia.localeCompare(b.vigencia)); marca("tabelas"); if (!S.tabelas.length) setStatus("A tabela de preços versionada ainda não foi carregada. Cadastre em Financeiro → Tabela de Repasse."); else setStatus(""); render(); }, onErr);
   db.doc("config/politicas").onSnapshot(s => { S.politicas = s.exists ? s.data() : null; if (!S.politicas) setStatus("Políticas financeiras não carregadas."); render(); }, onErr);
+  if (SO_SIS) db.doc("cma360_sinc/estado").onSnapshot(s => { S.sincEstado = s.exists ? s.data() : null; if (S.tab === "receber") render(); }, () => {});
   db.doc("config/metas").onSnapshot(s => { S.metas = s.exists ? (s.data().meses || {}) : {}; render(); }, onErr);
   db.doc("planejamento/projecao").onSnapshot(s => { S.projecao = s.exists ? { ...s.data(), _id: "projecao" } : null; render(); }, onErr);
   db.doc("planejamento/investimento").onSnapshot(s => { S.investimento = s.exists ? s.data() : null; render(); }, onErr);
@@ -5283,6 +5298,7 @@ async function iniciar() {
   if (typeof iniciarG === "function") iniciarG(db, onErr);
   if (S.canEdit !== false) {
     for (const c of ["movimentos", "repasses", "socias", "lucros"]) db.collection(c).onSnapshot(s => { S[c] = lista(s); marca(c); render(); }, onErr);
+    if (SO_SIS) db.doc("config/conciliado").onSnapshot(s => { S.conciliadoRef = s.exists ? s.data() : null; render(); }, onErr);
     db.collection("conciliacoes").onSnapshot(s => { S.conciliacoes = Object.fromEntries(lista(s).map(x => [x._id, x])); render(); }, onErr);
   }
 }
@@ -5430,7 +5446,7 @@ VIEWS.mk_geral = (v) => {
   <h2>Ações prioritárias</h2><div class="panel">${acoes.length ? acoes.map(([c, t, d]) => alerta(c, t, "", "", d)).join("") : '<div class="empty">Nenhuma pendência crítica no momento.</div>'}</div>
   <h2>Captação e conversão</h2><div class="grid kpis">
     ${K("Novos contatos únicos", "novosContatos", int, "real", "contatos")}${K("Oportunidades abertas", "oportunidadesAbertas", int, "real", "ops")}${K("Agendamentos gerados", "agendamentos", int, "real", "ops")}
-    ${K("Consultas realizadas do funil", "consultasRealizadas", int, "real", "atend")}${K("Novos pacientes atendidos", "novosPacientes", int, "real", "atend")}${K("Adesões ao CMA+", "adesoesCma", int, "real", "ops")}
+    ${K("Consultas realizadas do funil", "consultasRealizadas", int, "real", "atend")}${K("Novos pacientes atendidos", "novosPacientes", int, "real", "atend")}${CLUBE ? K("Adesões ao CMA+", "adesoesCma", int, "real", "ops") : ""}
     ${K("Tempo mediano de 1ª resposta", "tempoResposta", minTxt, "real", "ops")}${K("Cancelamentos", "cancelamentos", int, "real", "ops")}${K("Faltas", "faltas", int, "real", "ops")}
     ${K("Contatos sem origem identificada", "semOrigem", pct, "real", "contatos", { cor: I.semOrigem.valor > 0.3 ? "warn" : "" })}</div>
   <h2>Investimento e retorno atribuído</h2><div class="grid kpis">
@@ -5455,8 +5471,13 @@ VIEWS.mk_geral = (v) => {
 };
 const MK_IND = { novosContatos: "Novos contatos únicos", agendamentos: "Agendamentos gerados", consultasRealizadas: "Consultas realizadas do funil", novosPacientes: "Novos pacientes atendidos", adesoesCma: "Adesões ao CMA+", tempoResposta: "Tempo mediano de 1ª resposta (min)", receitaRecebida: "Receita recebida atribuída", cpl: "Custo por contato", custoAgendamento: "Custo por agendamento", cacTotal: "CAC total", semOrigem: "Contatos sem origem (%)" };
 
+if (!CLUBE) {
+  delete MK_IND.adesoesCma; delete G.REGRAS.inadimplencia;
+  G.DICIONARIO.splice(0, G.DICIONARIO.length, ...G.DICIONARIO.filter(d => !/^cma/.test(d.id)).map(d => d.id === "repasse" ? { ...d, limitacoes: "Percentual do cadastro do sistema da clínica." } : d));
+}
+
 /* ---------- PLANEJAMENTO E METAS ---------- */
-const OBJETIVOS = ["Fortalecer o reconhecimento local", "Divulgar serviços disponíveis", "Gerar agendamentos compatíveis com a capacidade", "Aumentar adesões ao CMA+", "Melhorar a resposta aos interessados", "Reduzir perdas no agendamento", "Melhorar a comunicação com pacientes", "Incentivar avaliações espontâneas"];
+const OBJETIVOS = ["Fortalecer o reconhecimento local", "Divulgar serviços disponíveis", "Gerar agendamentos compatíveis com a capacidade", ...(CLUBE ? ["Aumentar adesões ao CMA+"] : []), "Melhorar a resposta aos interessados", "Reduzir perdas no agendamento", "Melhorar a comunicação com pacientes", "Incentivar avaliações espontâneas"];
 const SIT_PLANO = ["Rascunho", "Aprovado", "Em execução", "Concluído", "Cancelado"];
 VIEWS.mk_plan = (v) => {
   const M = MKS(), nivel = S.mkPlanNivel || "";
@@ -5469,7 +5490,7 @@ VIEWS.mk_plan = (v) => {
   tabela($("plLst"), [{ k: "periodo", t: "Período" }, { k: "nivel", t: "Nível" }, { k: "titulo", t: "Plano" }, { k: "objetivo", t: "Objetivo" }, { k: "meta", t: "Meta", f: x => x.meta?.indicador ? `${esc(MK_IND[x.meta.indicador] || "")}: ${nN(x.meta.valor)} <span class="pill ${x.meta.base === "histórico" ? "ok" : "wn"}">${esc(x.meta.base || "hipótese")}</span>` : "—" },
     { k: "orcamento", t: "Orçamento", n: 1, f: x => x.orcamento ? brl(x.orcamento) : "—" }, { k: "resp", t: "Responsável", f: x => esc(nomeU(x.responsavel)) }, { k: "situacao", t: "Situação", f: x => `<span class="pill nt">${esc(x.situacao)}</span>` },
     { k: "acoes", t: "Ações", n: 1, f: x => `${(x.acoes || []).filter(a => a.status === "Concluída").length}/${(x.acoes || []).length}` }], rows, { onRow: detalhePlano, empty: "Nenhum plano. Comece pelo plano mensal de novembro (abertura)." });
-  const mesAlvo = E.addMes(hoje.slice(0, 7), 1), ind = ["novosContatos", "agendamentos", "consultasRealizadas", "adesoesCma"];
+  const mesAlvo = E.addMes(hoje.slice(0, 7), 1), ind = ["novosContatos", "agendamentos", "consultasRealizadas", ...(CLUBE ? ["adesoesCma"] : [])];
   tabela($("plBase"), [{ k: "ind", t: "Indicador", f: x => esc(MK_IND[x.ind]) }, { k: "valor", t: `Sugestão para ${mesNome(mesAlvo)}`, n: 1, f: x => nN(x.s.valor) }, { k: "base", t: "Base", f: x => `<span class="pill ${x.s.base === "histórico" ? "ok" : x.s.base === "hipótese" ? "wn" : "nt"}">${esc(x.s.base)}</span>` }, { k: "det", t: "Detalhe", f: x => `<span class="wrap">${esc(x.s.detalhe)}</span>` }],
     ind.map(i => ({ ind: i, s: MK.sugerirMeta(M, FS(), i, mesAlvo) })), { search: false });
 };
@@ -5477,7 +5498,7 @@ function formPlano(pl) {
   const x = pl || {}, cf = cfgMk();
   const campos = [{ id: "pTit", label: "Nome do plano", value: x.titulo, required: true, wide: true }, { id: "pNiv", label: "Nível", type: "select", options: ["Mensal", "Trimestral", "Anual"], value: x.nivel || "Mensal" },
     { id: "pPer", label: "Período (AAAA-MM, AAAA-T1 ou AAAA)", value: x.periodo || E.addMes(hoje.slice(0, 7), 1), required: true }, { id: "pObj", label: "Objetivo", type: "select", options: OBJETIVOS, value: x.objetivo },
-    { id: "pPub", label: "Público e região", value: x.publico || "Avelar e Paty do Alferes", wide: true }, { id: "pServ", label: "Serviço ou programa divulgado", value: x.servico, wide: true },
+    { id: "pPub", label: "Público e região", value: x.publico || CL.regiao || "", wide: true }, { id: "pServ", label: "Serviço ou programa divulgado", value: x.servico, wide: true },
     { id: "pJus", label: "Justificativa", type: "textarea", value: x.justificativa, wide: true }, { id: "pCan", label: "Canais (separados por vírgula)", value: (x.canais || []).join(", "), wide: true, help: cf.canais.slice(0, 6).join(", ") + "…" },
     { id: "pOrc", label: "Orçamento previsto (R$)", type: "number", value: x.orcamento ?? "" }, { id: "pInd", label: "Indicador de sucesso", type: "select", options: [{ v: "", t: "—" }, ...Object.entries(MK_IND).map(([v, t]) => ({ v, t }))], value: x.meta?.indicador || "" },
     { id: "pMeta", label: "Meta", type: "number", value: x.meta?.valor ?? "" }, { id: "pBase", label: "Base da meta", type: "select", options: ["hipótese", "histórico"], value: x.meta?.base || "hipótese" },
@@ -5507,14 +5528,14 @@ VIEWS.mk_camp = (v) => {
   const M = MKS(), Fs = FS(), p = periodo(), canal = S.filtros.canal;
   const rows = M.campanhas.filter(c => !canal || c.canal === canal).map(c => { const L = MK.porOrigem(M, Fs, p, "campanha").find(x => x.chave === c._id) || {}; return { ...c, L, ap: MK.aprovado(M, "campanha", c._id), aval: MK.avaliarCampanha(M, Fs, c, p) }; });
   v.innerHTML = `<h1>Campanhas</h1><p class="lead">Cada campanha tem objetivo, período, público permitido, orçamento, código e link rastreável. <b>Nada é ativado nas plataformas de anúncio por este sistema</b>: a situação aqui registra o que a gestão aprovou e o que a equipe fez manualmente.</p>${bannerMk()}
-  <div class="toolbar" style="margin-top:12px"><button class="pri" id="cpNova" type="button">Nova campanha</button><button id="cpModelo" type="button">Usar modelo de abertura</button></div><div class="panel" id="cpLst"></div>`;
-  $("cpNova").onclick = () => formCampanha(); $("cpModelo").onclick = () => formCampanha(null, MODELO_CAMPANHA);
+  <div class="toolbar" style="margin-top:12px"><button class="pri" id="cpNova" type="button">Nova campanha</button>${MODELO_CAMPANHA ? '<button id="cpModelo" type="button">Usar modelo de abertura</button>' : ""}</div><div class="panel" id="cpLst"></div>`;
+  $("cpNova").onclick = () => formCampanha(); if ($("cpModelo")) $("cpModelo").onclick = () => formCampanha(null, MODELO_CAMPANHA);
   tabela($("cpLst"), [{ k: "nome", t: "Campanha" }, { k: "canal", t: "Canal" }, { k: "periodo", t: "Período", f: x => `${fmtD(x.inicio)} a ${fmtD(x.fim)}` }, { k: "status", t: "Situação", f: x => `<span class="pill ${x.status === "Ativa" ? (x.ap ? "ok" : "bd") : "nt"}">${esc(x.status)}${x.status === "Ativa" && !x.ap ? " sem aprovação" : ""}</span>` },
     { k: "cont", t: "Contatos", n: 1, f: x => int(x.L.contatos || 0) }, { k: "ag", t: "Agend.", n: 1, f: x => int(x.L.agendamentos || 0) }, { k: "re", t: "Realiz.", n: 1, f: x => int(x.L.realizados || 0) },
     ...(S.canEdit ? [{ k: "orc", t: "Orçamento", n: 1, f: x => x.orcamentoPlanejado ? brl(x.orcamentoPlanejado) : "—" }, { k: "gasto", t: "Realizado", n: 1, f: x => brl(x.L.gasto || 0) }] : []),
     { k: "aval", t: "Leitura", f: x => esc(x.aval.decisao) }], rows, { onRow: detalheCampanha, empty: "Nenhuma campanha cadastrada." });
 };
-const MODELO_CAMPANHA = { nome: "Inauguração CMA — novembro", objetivo: "Divulgar serviços disponíveis e gerar agendamentos compatíveis com a capacidade", canal: "Meta Ads", servicos: ["Clínica médica", "Pediatria"], regiao: "Avelar e Paty do Alferes (raio de 15 km)",
+const MODELO_CAMPANHA = !CLUBE ? null : { nome: "Inauguração CMA — novembro", objetivo: "Divulgar serviços disponíveis e gerar agendamentos compatíveis com a capacidade", canal: "Meta Ads", servicos: ["Clínica médica", "Pediatria"], regiao: "Avelar e Paty do Alferes (raio de 15 km)",
   publico: "Adultos 18+ e responsáveis por crianças na região. Sem segmentação por condição de saúde, sem listas de pacientes e sem remarketing baseado em serviço de saúde.", midiaPaga: true, utm: { source: "meta", medium: "paid-social", campaign: "inauguracao-nov26" },
   metas: { contatos: null, agendamentos: null }, criativos: ["Carrossel: especialidades e endereço", "Vídeo 15 s: conheça a clínica"], aprendizados: "" };
 function formCampanha(c, modelo) {
@@ -5626,7 +5647,7 @@ VIEWS.mk_lp = (v) => {
   M.contatos.filter(c => c.status !== "mesclado" && MK.noMes(c.criadoEm, p)).forEach(c => modelos.forEach(m => { const k = MK.atribuir(M, c, c.criadoEm, m).canal; if (!comp.has(k)) comp.set(k, { canal: k, ultimo: 0, primeiro: 0, informada: 0 }); comp.get(k)[m]++; }));
   v.innerHTML = `<h1>Landing Pages e Formulários</h1><p class="lead">Links rastreáveis, QR codes e o formulário público ligam cada interessado à sua origem. Os formulários pedem só o necessário e nunca histórico clínico.</p>${bannerMk()}
   <div class="grid two" style="margin-top:12px"><div class="panel"><h3>Gerador de link e QR code</h3><form class="f" onsubmit="return false"><label class="fl wide">Campanha<select id="lpC">${M.campanhas.map(c => `<option value="${c._id}">${esc(c.nome)}</option>`).join("")}</select></label>
-      <label class="fl wide">Página de destino<input id="lpU" placeholder="https://centromedicoavelar.com.br/cma-plus"></label><label class="fl">utm_content (peça ou local)<input id="lpCt" placeholder="panfleto-praca"></label></form>
+      <label class="fl wide">Página de destino<input id="lpU" placeholder="${esc(CL.exemploPagina || "https://")}"></label><label class="fl">utm_content (peça ou local)<input id="lpCt" placeholder="panfleto-praca"></label></form>
       <div class="toolbar"><button class="pri" id="lpGera" type="button">Gerar</button></div><div id="lpOut" class="help"></div></div>
     <div class="panel"><h3>Formulário público</h3><dl class="meta"><dt>Situação</dt><dd><span class="pill wn">depende do Supabase</span> A função <code>formulario-publico</code> está no pacote de integração; o painel não recebe envios diretos da internet.</dd>
       <dt>Campos</dt><dd>Nome, telefone, e-mail (opcional), serviço de interesse (lista, sem texto livre), como conheceu a clínica, preferência de contato, autorização para mensagens promocionais (opcional e separada), aceite do aviso de privacidade.</dd>
@@ -5691,7 +5712,7 @@ VIEWS.mk_crm = (v) => {
   carregarNomes(ops.map(o => o.responsavel));
   v.innerHTML = `<h1>CRM e Oportunidades</h1><p class="lead">Pessoa, oportunidade e histórico ficam separados: a mesma pessoa pode ter várias oportunidades sem contar como contato novo. O CRM não é prontuário — não registre sintomas, diagnósticos ou relatos clínicos.</p>${bannerMk()}
   <div class="toolbar" style="margin-top:12px"><button class="pri" id="crNovo" type="button">Novo interessado</button>
-    <label class="help">Funil <select id="crFunil"><option value="agendamento">Agendamento</option><option value="cma">Adesão ao CMA+</option></select></label>
+    <label class="help"${CLUBE ? "" : " hidden"}>Funil <select id="crFunil"><option value="agendamento">Agendamento</option><option value="cma">Adesão ao CMA+</option></select></label>
     <label class="help">Ver <select id="crModo"><option value="quadro">Quadro de etapas</option><option value="lista">Lista</option><option value="encerradas">Encerradas</option></select></label>
     <button id="crDup" type="button">Duplicados (${dup.length})</button><button id="crImp" type="button">Importar CSV</button><button id="crDist" type="button">Distribuição</button>${S.canEdit ? '<button id="crExp" type="button">Exportar (auditado)</button>' : ""}</div>
   <div id="crArea"></div>`;
@@ -5712,7 +5733,7 @@ VIEWS.mk_crm = (v) => {
 function formEntrada(pref) {
   const M = MKS(), cf = cfgMk(), servs = (tabAtual()?.servicos || []).filter(s => s.ativo !== false);
   const campos = [{ id: "eNome", label: "Nome", required: true }, { id: "eTel", label: "Telefone (WhatsApp)", required: true, placeholder: "(24) 99999-0000" }, { id: "eEmail", label: "E-mail (opcional)", type: "email" },
-    { id: "eFunil", label: "Interesse", type: "select", options: [{ v: "agendamento", t: "Agendamento de consulta ou serviço" }, { v: "cma", t: "Adesão ao CMA+" }], value: pref?.funil || "agendamento" },
+    { id: "eFunil", label: "Interesse", type: "select", options: [{ v: "agendamento", t: "Agendamento de consulta ou serviço" }, ...(CLUBE ? [{ v: "cma", t: "Adesão ao CMA+" }] : [])], value: pref?.funil || "agendamento" },
     { id: "eServ", label: "Serviço de interesse", type: "select", options: [{ v: "", t: "Ainda não definido" }, ...servs.map(s => ({ v: s.servico, t: `${s.grupo} · ${s.servico}` }))], wide: true },
     { id: "eCod", label: "Código da campanha (se a pessoa citou ou veio pelo link)", placeholder: "CMA-…" }, { id: "eCanal", label: "Canal de chegada", type: "select", options: cf.canais, value: "WhatsApp direto" },
     { id: "eInf", label: "Como a pessoa disse que conheceu a clínica", type: "select", options: ["", ...cf.canais.filter(c => c !== MK.NAO_ID.canal)] },
@@ -5768,7 +5789,7 @@ function formInteracao(op) {
   abrirForm("Registrar interação", [{ id: "iC", label: "Canal", type: "select", options: CANAIS_MSG }, { id: "iD", label: "Direção", type: "select", options: [{ v: "saida", t: "Clínica → pessoa" }, { v: "entrada", t: "Pessoa → clínica" }] },
     { id: "iT", label: "Tipo", type: "select", options: TIPOS_INT }, { id: "iF", label: "Finalidade", type: "select", options: [{ v: "operacional", t: "Operacional (pedido da pessoa, agendamento)" }, { v: "promocional", t: "Promocional (oferta, campanha)" }] },
     { id: "iR", label: "Resultado", type: "select", options: ["", "respondeu", "sem resposta", "agendou", "pediu para não receber mais", "recusou"] },
-    { id: "iS", label: "Resumo administrativo (sem dados clínicos)", wide: true, help: "Ex.: pediu horário de sábado; enviou valores do CMA+. Não registre sintomas, diagnósticos ou relatos clínicos." }], "Registrar", async (f) => {
+    { id: "iS", label: "Resumo administrativo (sem dados clínicos)", wide: true, help: "Ex.: pediu horário de sábado; enviou valores. Não registre sintomas, diagnósticos ou relatos clínicos." }], "Registrar", async (f) => {
     if (PALAVRAS_CLINICAS.test(f.iS)) return { erro: "O resumo parece conter informação clínica. Escreva só o assunto administrativo (ex.: \"dúvida clínica encaminhada à equipe assistencial\")." };
     if (f.iS.length > 280) return { erro: "Resumo com mais de 280 caracteres." };
     if (f.iD === "saida") { const pc = MK.podeComunicar(MKS(), c, f.iF, f.iC === "telefone" ? "ligacao" : f.iC, agoraISO()); if (!pc.ok && f.iT !== "nota administrativa") return { erro: "Esta comunicação não é permitida: " + pc.motivos.join(" ") }; }
@@ -5918,13 +5939,13 @@ VIEWS.mk_atd = (v) => {
   $("atNovoM").onclick = () => formModelo(); if ($("atSeed")) $("atSeed").onclick = criarModelosIniciais;
 };
 const MODELOS_INICIAIS = [
-  ["Apresentação da clínica", "operacional", "Olá, {nome}! Aqui é do Centro Médico Avelar. Obrigado pelo contato. Atendemos consultas médicas, psicologia, fonoaudiologia, enfermagem e ECG na Rua Antônio de Mattos, 260, Avelar. Como podemos ajudar?"],
-  ["Informações sobre serviços e funcionamento", "operacional", "{nome}, o atendimento de {servico} acontece com hora marcada. Funcionamos de segunda a sábado; os valores estão na nossa tabela e podemos enviar se você quiser. Prefere que eu veja os horários disponíveis?"],
-  ["Orientação administrativa para agendamento", "operacional", "{nome}, seu horário ficou para {data} às {hora} com {profissional}. Endereço: {endereco}. Traga documento com foto. Se precisar remarcar, é só responder esta mensagem."],
-  ["Benefícios e condições do CMA+", "operacional", "{nome}, o Clube CMA+ é um programa de benefícios da clínica (não é plano de saúde): valores reduzidos nas consultas e serviços da tabela CMA+, para você e dependentes conforme o plano. Posso enviar os planos e as condições?"],
+  ["Apresentação da clínica", "operacional", CLUBE ? "Olá, {nome}! Aqui é do Centro Médico Avelar. Obrigado pelo contato. Atendemos consultas médicas, psicologia, fonoaudiologia, enfermagem e ECG na Rua Antônio de Mattos, 260, Avelar. Como podemos ajudar?" : "Olá, {nome}! Aqui é da {clinica}. Obrigado pelo contato. Como podemos ajudar?"],
+  ["Informações sobre serviços e funcionamento", "operacional", CLUBE ? "{nome}, o atendimento de {servico} acontece com hora marcada. Funcionamos de segunda a sábado; os valores estão na nossa tabela e podemos enviar se você quiser. Prefere que eu veja os horários disponíveis?" : "{nome}, sobre {servico}: posso enviar os valores e os dias de atendimento. Quer que eu veja as próximas datas?"],
+  ["Orientação administrativa para agendamento", "operacional", (CLUBE ? "{nome}, seu horário ficou para {data} às {hora} com {profissional}." : "{nome}, sua consulta ficou para {data} com {profissional}.") + " Endereço: {endereco}. Traga documento com foto. Se precisar remarcar, é só responder esta mensagem."],
+  ...(!CLUBE ? [] : [["Benefícios e condições do CMA+", "operacional", "{nome}, o Clube CMA+ é um programa de benefícios da clínica (não é plano de saúde): valores reduzidos nas consultas e serviços da tabela CMA+, para você e dependentes conforme o plano. Posso enviar os planos e as condições?"]]),
   ["Resposta a dúvidas frequentes", "operacional", "{nome}, sobre a sua dúvida: {resposta}. Se quiser, explico por ligação."],
   ["Retomada de contato solicitada", "operacional", "{nome}, tudo bem? Você pediu para retomarmos o contato sobre {servico}. Ainda quer ver horários? Se preferir não receber mais mensagens, é só avisar."],
-  ["Pesquisa de experiência", "operacional", "{nome}, obrigado por escolher o Centro Médico Avelar. Pode nos contar, de 0 a 10, como foi a sua experiência com o nosso atendimento? Sua resposta nos ajuda a melhorar."],
+  ["Pesquisa de experiência", "operacional", "{nome}, obrigado por escolher a nossa clínica. Pode nos contar, de 0 a 10, como foi a sua experiência com o nosso atendimento? Sua resposta nos ajuda a melhorar."],
   ["Solicitação neutra de avaliação", "operacional", "{nome}, se quiser compartilhar a sua opinião sobre a clínica, positiva ou negativa, ela é bem-vinda no nosso perfil do Google: {link_avaliacao}. Não é obrigatório."]];
 async function criarModelosIniciais() { for (const [nome, fin, texto] of MODELOS_INICIAIS) await gravarMk("modelos", novoId("modelos"), { nome, finalidade: fin, canal: "whatsapp", texto, ativo: true }, `Modelo ${nome}`); toast("Modelos criados — aprove cada um antes de usar."); }
 function formModelo(m) {
@@ -5945,7 +5966,7 @@ function compor(op, modeloPref) {
   if (!op) return; const M = MKS(), c = contatoDe(op.contatoId), cf = cfgMk(), ag = (op.agendamentos || []).filter(a => ["agendado", "confirmado"].includes(a.status)).slice(-1)[0];
   const mods = M.modelos.filter(m => m.ativo !== false && MK.aprovado(M, "modelo", m._id, m.versao || 1));
   if (!mods.length) { toast("Nenhum modelo aprovado. Crie e aprove modelos em Atendimento e WhatsApp."); return; }
-  const vars = { nome: (c?.nome || "").split(" ")[0], clinica: "Centro Médico Avelar", endereco: cf.endereco || "", telefone_clinica: cf.telefoneClinica || "", servico: op.servico || "", data: ag ? fmtD(ag.data) : "", hora: ag?.hora || "", profissional: ag?.profissional || op.profissional || "", codigo: campDe(op.campanhaId)?.codigo || "", link_avaliacao: cf.linkAvaliacao || "" };
+  const vars = { nome: (c?.nome || "").split(" ")[0], clinica: CL.nome, endereco: cf.endereco || "", telefone_clinica: cf.telefoneClinica || "", servico: op.servico || "", data: ag ? fmtD(ag.data) : "", hora: ag?.hora || "", profissional: ag?.profissional || op.profissional || "", codigo: campDe(op.campanhaId)?.codigo || "", link_avaliacao: cf.linkAvaliacao || "" };
   const campos = [{ id: "cM", label: "Modelo aprovado", type: "select", options: mods.map(m => ({ v: m._id, t: `${m.nome} (${m.finalidade})` })), value: modeloPref || mods[0]._id, wide: true }, { id: "cCanal", label: "Canal", type: "select", options: ["whatsapp", "email", "telefone"] },
     { id: "cTx", label: "Mensagem (pode ajustar antes de enviar)", type: "textarea", wide: true, value: "" }, { id: "cInfo", type: "info" }];
   let ultimoModelo = null;
@@ -5956,7 +5977,7 @@ function compor(op, modeloPref) {
   }, (f) => {
     const m = mods.find(x => x._id === f.cM); if (m && m._id !== ultimoModelo) { $("cTx").value = MK.preencherModelo(m.texto, vars); ultimoModelo = m._id; }
     const canal = f.cCanal === "telefone" ? "ligacao" : f.cCanal, pc = MK.podeComunicar(MKS(), c, m.finalidade, canal, agoraISO()), tx = $("cTx").value;
-    const link = f.cCanal === "whatsapp" ? MK.linkWhatsApp(c?.telNorm, tx) : f.cCanal === "email" && c?.email ? `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent("Centro Médico Avelar")}&body=${encodeURIComponent(tx)}` : c?.telNorm ? `tel:${c.telNorm}` : "";
+    const link = f.cCanal === "whatsapp" ? MK.linkWhatsApp(c?.telNorm, tx) : f.cCanal === "email" && c?.email ? `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(CL.nome)}&body=${encodeURIComponent(tx)}` : c?.telNorm ? `tel:${c.telNorm}` : "";
     $("cInfo").innerHTML = pc.ok ? `<span class="pill ok">permitido</span> ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${f.cCanal === "whatsapp" ? "Abrir no WhatsApp" : f.cCanal === "email" ? "Abrir no e-mail" : "Ligar"}</a> e depois clique em “Registrar como enviada”.` : "sem telefone ou e-mail"}` : `<span class="pill bd">bloqueado</span> ${esc(pc.motivos.join(" "))}`;
   });
 }
@@ -6000,7 +6021,7 @@ const r2sum = (xs, f) => E.r2(xs.reduce((s, x) => s + (+f(x) || 0), 0));
 
 /* ===== Marketing — calendário, conteúdos, reputação, orçamento, automações, relatórios e configurações ===== */
 const FLUXO_CONT = ["Ideia", "Briefing", "Produção", "Revisão", "Aprovação", "Programado", "Publicado", "Analisado"];
-const FORMATOS = ["Publicação estática", "Carrossel", "Reels e vídeo", "Stories", "Artigo", "Conteúdo para site", "Perfil da Empresa no Google", "E-mail", "Material impresso", "Divulgação institucional", "Conteúdo sobre o CMA+"];
+const FORMATOS = ["Publicação estática", "Carrossel", "Reels e vídeo", "Stories", "Artigo", "Conteúdo para site", "Perfil da Empresa no Google", "E-mail", "Material impresso", "Divulgação institucional", ...(CLUBE ? ["Conteúdo sobre o CMA+"] : [])];
 const CANAIS_CONT = ["Instagram", "Facebook", "Site", "Perfil da Empresa no Google", "E-mail", "WhatsApp (status)", "Impresso"];
 /* revisão clínica: cada revisor grava só na própria pasta (mk_revisoes/{uid}); o banco garante quem revisou */
 function revisaoClinica(ct) { const r = (S.mkDemo ? S.mkDemo.mk.revisoes : S.mk.revisoes).find(x => x._id === (ct.revisorClinico || "")); const it = r?.itens?.[ct._id]; return it && it.versao === (ct.versao || 1) ? it : null; }
@@ -6044,7 +6065,7 @@ VIEWS.mk_cont = (v) => {
   $("biNovo").onclick = () => formMaterial(); if ($("biAut")) $("biAut").onclick = telaAutorizacoes;
   tabela($("biLst"), [{ k: "tipo", t: "Tipo" }, { k: "titulo", t: "Material" }, { k: "link", t: "Arquivo ou link", f: x => x.assetId ? `<a href="/_blob/${esc(x.assetId)}" target="_blank" rel="noopener">abrir</a>` : x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">abrir</a>` : "—" }, { k: "validade", t: "Válido até", f: x => fmtD(x.validade) }, { k: "obs", t: "Observação", f: x => `<span class="wrap">${esc(x.obs || "")}</span>` }], M.biblioteca, { empty: "Biblioteca vazia. Comece pelo manual de identidade e pelos logotipos." });
 };
-const TIPOS_BIB = ["Identidade visual", "Logotipo", "Fotografia autorizada", "Modelo de arte", "Vídeo", "Roteiro", "Texto aprovado", "Pergunta frequente", "Material do CMA+"];
+const TIPOS_BIB = ["Identidade visual", "Logotipo", "Fotografia autorizada", "Modelo de arte", "Vídeo", "Roteiro", "Texto aprovado", "Pergunta frequente", ...(CLUBE ? ["Material do CMA+"] : [])];
 function formMaterial() {
   abrirForm("Adicionar material", [{ id: "bT", label: "Tipo", type: "select", options: TIPOS_BIB }, { id: "bN", label: "Título", required: true, wide: true }, { id: "bL", label: "Link (Drive, Canva…)", wide: true },
     { id: "bF", label: "Ou envie um arquivo", type: "file" }, { id: "bV", label: "Válido até (fotos e vídeos com pessoas)", type: "date" }, { id: "bO", label: "Observação", wide: true }], "Salvar", async (f) => {
@@ -6063,7 +6084,7 @@ function telaAutorizacoes() {
 function formConteudo(ct) {
   const x = ct || {}, servs = (tabAtual()?.servicos || []).map(s => s.servico);
   const campos = [{ id: "kT", label: "Tema", value: x.tema, required: true, wide: true }, { id: "kO", label: "Objetivo", value: x.objetivo, wide: true }, { id: "kC", label: "Canal", type: "select", options: CANAIS_CONT, value: x.canal },
-    { id: "kF", label: "Formato", type: "select", options: FORMATOS, value: x.formato }, { id: "kP", label: "Público", value: x.publico }, { id: "kS", label: "Serviço relacionado", type: "select", options: ["", "CMA+", ...servs], value: x.servico },
+    { id: "kF", label: "Formato", type: "select", options: FORMATOS, value: x.formato }, { id: "kP", label: "Público", value: x.publico }, { id: "kS", label: "Serviço relacionado", type: "select", options: ["", ...(CLUBE ? ["CMA+"] : []), ...servs], value: x.servico },
     { id: "kCamp", label: "Campanha", type: "select", options: [{ v: "", t: "—" }, ...MKS().campanhas.map(c => ({ v: c._id, t: c.nome }))], value: x.campanhaId },
     { id: "kB", label: "Briefing", type: "textarea", value: x.briefing, wide: true }, { id: "kTx", label: "Texto / legenda", type: "textarea", value: x.texto, wide: true }, { id: "kR", label: "Roteiro", type: "textarea", value: x.roteiro, wide: true },
     { id: "kCta", label: "Chamada para ação", value: x.cta, wide: true }, { id: "kSa", label: "Tem informação de saúde (exige revisão clínica)", type: "check", value: x.saude ?? true }, { id: "kRef", label: "Referências (uma por linha; obrigatório se houver informação de saúde)", type: "textarea", value: (x.referencias || []).join("\n"), wide: true },
@@ -6101,7 +6122,7 @@ function detalheConteudo(ct) {
 }
 async function rascunhoIA(ct) {
   abrir("Rascunho com IA", '<div class="help">Gerando… o texto é só uma sugestão: precisa de revisão humana e, se tiver informação de saúde, da revisão clínica.</div><div class="ia-out" id="iaR"></div>', [{ t: "Fechar", f: () => dlg.close() }]);
-  const prompt = `Você escreve conteúdo para o Centro Médico Avelar, clínica em Avelar (Paty do Alferes/RJ). Tom: humano, direto, seguro, regional. Regras obrigatórias: não prometer cura nem resultado; não usar superlativos sobre profissionais; não usar sensacionalismo nem pressão para contratar; não dar orientação clínica individual; não chamar o Clube CMA+ de plano de saúde; em psicologia, não usar preço, desconto ou promoção como propaganda; incluir no final "Conteúdo informativo; não substitui consulta". Se a informação de saúde exigir fonte, indique onde o revisor deve conferir e não invente estatísticas.
+  const prompt = `Você escreve conteúdo para a clínica ${CL.nome}${CL.regiao ? " (" + CL.regiao + ")" : ""}. Tom: humano, direto, seguro, regional. Regras obrigatórias: não prometer cura nem resultado; não usar superlativos sobre profissionais; não usar sensacionalismo nem pressão para contratar; não dar orientação clínica individual; não chamar o Clube CMA+ de plano de saúde; em psicologia, não usar preço, desconto ou promoção como propaganda; incluir no final "Conteúdo informativo; não substitui consulta". Se a informação de saúde exigir fonte, indique onde o revisor deve conferir e não invente estatísticas.
 Tarefa: escreva ${ct.formato} para ${ct.canal}. Tema: ${ct.tema}. Objetivo: ${ct.objetivo || "informar"}. Público: ${ct.publico || "moradores da região"}. Briefing: ${ct.briefing || "—"}. Responda com: 1) texto/legenda, 2) roteiro curto se for vídeo ou carrossel, 3) chamada para ação administrativa (agendar, tirar dúvida), 4) pontos que o revisor clínico deve conferir.`;
   try { await S.sample(prompt, { onText: ({ text }) => { if ($("iaR")) $("iaR").textContent = text; }, modelTier: "default" }); } catch (e) { if ($("iaR")) $("iaR").textContent = e?.code === "not_granted" ? "Permissão para o assistente não concedida." : "Assistente indisponível agora."; }
 }
@@ -6137,7 +6158,7 @@ function detalheAvaliacao(a) {
     [{ t: "Preparar resposta", pri: true, f: () => formResposta(a) }, { t: "Editar", f: () => formAvaliacao(a) }, { t: "Fechar", f: () => dlg.close() }]);
 }
 function formResposta(a) {
-  const base = a.nota >= 4 ? "Agradecemos a sua avaliação e o carinho com a equipe do Centro Médico Avelar." : "Agradecemos por compartilhar a sua opinião. Queremos entender o que aconteceu e melhorar: por favor, fale com a nossa equipe pelo WhatsApp {telefone_clinica} para conversarmos em particular.";
+  const base = a.nota >= 4 ? "Agradecemos a sua avaliação e o carinho com a nossa equipe." : "Agradecemos por compartilhar a sua opinião. Queremos entender o que aconteceu e melhorar: por favor, fale com a nossa equipe pelo WhatsApp {telefone_clinica} para conversarmos em particular.";
   abrirForm("Resposta pública (revisão humana)", [{ id: "rT", label: "Texto da resposta", type: "textarea", value: MK.preencherModelo(base, { telefone_clinica: cfgMk().telefoneClinica || "" }), wide: true, required: true }, { id: "rI", type: "info" }, { id: "rP", label: "Já publiquei esta resposta na plataforma", type: "check" }], "Salvar", async (f) => {
     const al = MK.verificarRespostaPublica(f.rT); if (al.length) return { erro: al.join(" ") };
     await gravarMk("avaliacoes", a._id, { respostaPublicada: f.rT, respondidaEm: f.rP ? agoraISO() : a.respondidaEm || null }, "Resposta de avaliação", a); toast(f.rP ? "Resposta registrada como publicada" : "Rascunho salvo");
@@ -6234,7 +6255,7 @@ function detalheAutomacao(a) { abrir(a.nome, `<dl class="meta"><dt>Gatilho</dt><
 VIEWS.mk_relat = (v) => {
   if (S.canWrite === false) return relatorioAgregado(v);
   const M = MKS(), Fs = FS(), p = periodo(), f = filtroMk(), I = MK.indicadores(M, Fs, p, f);
-  const linhasInd = Object.entries(I).filter(([k]) => !k.startsWith("_") && (S.canEdit || !["investimento", "cpl", "custoAgendamento", "cacMidia", "cacTotal", "roas"].includes(k))).map(([k, x]) => ({ k, nome: MK_IND[k] || ROT_IND[k] || k, ...x }));
+  const linhasInd = Object.entries(I).filter(([k]) => !k.startsWith("_") && (CLUBE || k !== "adesoesCma") && (S.canEdit || !["investimento", "cpl", "custoAgendamento", "cacMidia", "cacTotal", "roas"].includes(k))).map(([k, x]) => ({ k, nome: MK_IND[k] || ROT_IND[k] || k, ...x }));
   v.innerHTML = `<h1>Relatórios</h1><p class="lead">Indicadores de ${esc(periodoTxt(p))} com definição, fórmula, fonte e situação. Resultados <b>observados</b> vêm de registros; <b>estimativas</b> dependem de rateio ou atribuição; <b>hipóteses</b> estão identificadas como tal.</p>${bannerMk()}
   <div class="toolbar" style="margin-top:12px"><button id="rlCsv" type="button">Baixar indicadores (CSV)</button>${S.canEdit ? '<button id="rlAg" type="button">Publicar agregado do mês para consulta</button>' : ""}</div><div class="panel" id="rlInd"></div>
   <div class="grid two" style="margin-top:12px"><div class="panel"><h3>Por campanha</h3><div id="rlCamp"></div></div><div class="panel"><h3>Motivos de perda</h3><div id="rlPerda"></div></div></div>
@@ -6254,7 +6275,7 @@ async function perguntarIA(tipo, pergunta) {
   const M = MKS(), Fs = FS(), p = periodo(), ctx = MK.contextoIA(M, Fs, p); if (!S.canEdit) { delete ctx.campanhas; ["investimento", "cpl", "custoAgendamento", "cacMidia", "cacTotal", "roas"].forEach(k => delete ctx.indicadores[k]); }
   const tarefa = { resumo: "Resuma o desempenho do período em até 8 linhas.", gargalos: "Identifique as 3 etapas ou pontos onde mais se perdem interessados e explique com os números.", experimentos: "Proponha até 3 experimentos simples e éticos (hipótese, como medir, duração mínima, critério de parada).", acoes: "Sugira até 5 ações priorizadas para a próxima semana, cada uma ligada a um número.", livre: "Responda à pergunta: " + (pergunta || "") }[tipo];
   const out = $("iaOut"); out.hidden = false; out.textContent = "Analisando…";
-  const prompt = `Você é analista de marketing de uma clínica (Centro Médico Avelar). Use SOMENTE os dados JSON abaixo. Regras: cite o período e a fonte de cada número; diga quando um dado é indisponível e não o substitua por suposição; não invente resultados; distinga associação de causalidade; ROAS não é lucro; não sugira segmentação por condição de saúde, remarketing com dados de saúde, pressão sobre pacientes, promessas de resultado ou mensagens sem autorização; termine com uma linha "Limitações:".
+  const prompt = `Você é analista de marketing de uma clínica (${CL.nome}). Use SOMENTE os dados JSON abaixo. Regras: cite o período e a fonte de cada número; diga quando um dado é indisponível e não o substitua por suposição; não invente resultados; distinga associação de causalidade; ROAS não é lucro; não sugira segmentação por condição de saúde, remarketing com dados de saúde, pressão sobre pacientes, promessas de resultado ou mensagens sem autorização; termine com uma linha "Limitações:".
 Tarefa: ${tarefa}
 Dados (${p.de} a ${p.ate}): ${JSON.stringify(ctx)}`;
   try { await S.sample(prompt, { onText: ({ text }) => { out.textContent = text; }, modelTier: "default" }); } catch (e) { out.textContent = e?.code === "not_granted" ? "Permissão para o assistente não concedida." : e?.code === "rate_limited" ? "Muitas perguntas seguidas; tente em instantes." : "Assistente indisponível agora."; }
@@ -6267,7 +6288,7 @@ function relatorioAgregado(v) {
 /* ---------- CONFIGURAÇÕES E INTEGRAÇÕES ---------- */
 VIEWS.mk_cfg = (v) => {
   const C = S.mk.config || {}, cf = cfgMk(), ed = S.canEdit && !S.mkDemo;
-  const INT = [["Financeiro (atendimentos, títulos, recebimentos)", "Ativa", "Mesmo banco do painel: leitura direta, sem cópia.", "—"], ["CMA+ (contratos e mensalidades)", "Ativa", "Mesmo banco do painel.", "—"],
+  const INT = [["Financeiro (atendimentos, títulos, recebimentos)", "Ativa", "Mesmo banco do painel: leitura direta, sem cópia.", "—"], ...(CLUBE ? [["CMA+ (contratos e mensalidades)", "Ativa", "Mesmo banco do painel.", "—"]] : []),
     ["Agenda", "Ativa", "Agenda do sistema da clínica, copiada a cada 15 minutos.", "—"], ["CRM e conversas", "Ativa", "Contatos e cartões do sistema da clínica, a cada 15 minutos. Das conversas vem só a contagem.", "—"],
     ["Formulário público e webhooks", "Pendente", "Envios chegam ao painel por arquivo.", "Ligar o formulário do site ao CRM do sistema da clínica"],
     ["WhatsApp", "Manual", "App WhatsApp Business; o sistema prepara e registra.", "API oficial: verificação da empresa, número dedicado, cobrança por mensagem de modelo (marketing sempre; utilidade fora da janela de 24 h)"],
@@ -6279,7 +6300,7 @@ VIEWS.mk_cfg = (v) => {
     ${ed ? '<div class="toolbar"><input id="cgBusca" placeholder="Buscar pessoa com acesso ao painel" style="max-width:260px"><button id="cgBuscar" type="button">Buscar</button></div><div id="cgRes"></div>' : ""}<div id="cgPerf"></div></div>
   <form class="f panel" style="margin-top:12px" id="cgForm" onsubmit="return false"><h3 class="wide">Clínica</h3>
     <label class="fl">WhatsApp da clínica (com DDD)<input id="cgWa" value="${esc(C.whatsappClinica || "")}"${ed ? "" : " disabled"}></label><label class="fl">Telefone exibido<input id="cgTel" value="${esc(C.telefoneClinica || "")}"${ed ? "" : " disabled"}></label>
-    <label class="fl wide">Endereço<input id="cgEnd" value="${esc(C.endereco || "Rua Antônio de Mattos, 260 — Avelar, Paty do Alferes/RJ")}"${ed ? "" : " disabled"}></label><label class="fl wide">Link para avaliação no Google<input id="cgAv" value="${esc(C.linkAvaliacao || "")}"${ed ? "" : " disabled"}></label>
+    <label class="fl wide">Endereço<input id="cgEnd" value="${esc(C.endereco || CL.endereco || "")}"${ed ? "" : " disabled"}></label><label class="fl wide">Link para avaliação no Google<input id="cgAv" value="${esc(C.linkAvaliacao || "")}"${ed ? "" : " disabled"}></label>
     <h3 class="wide">Funil e atendimento</h3><label class="fl wide">Etapas do funil de agendamento (uma por linha)<textarea id="cgEt" rows="6"${ed ? "" : " disabled"}>${esc(cf.funis.agendamento.etapas.join("\n"))}</textarea></label>
     <label class="fl wide">Motivos de perda (um por linha)<textarea id="cgMot" rows="6"${ed ? "" : " disabled"}>${esc(cf.motivosPerda.join("\n"))}</textarea></label><label class="fl wide">Canais de origem (um por linha)<textarea id="cgCan" rows="6"${ed ? "" : " disabled"}>${esc(cf.canais.join("\n"))}</textarea></label>
     <label class="fl">Meta de 1ª resposta (min)<input id="cgSla" type="number" value="${cf.slaRespostaMin}"${ed ? "" : " disabled"}></label><label class="fl">Oportunidade parada após (dias)<input id="cgPar" type="number" value="${cf.diasParado}"${ed ? "" : " disabled"}></label>
@@ -6320,7 +6341,7 @@ VIEWS.mk_cfg = (v) => {
 };
 function docsBanco() { const fin = ["atendimentos", "titulos", "membros", "movimentos", "repasses", "socias", "lucros", "tabelas"].reduce((t, c) => t + (S[c] || []).length, 0) + Object.keys(S.fechamentos || {}).length + Object.keys(S.conciliacoes || {}).length;
   return fin + Object.values(S.mk).reduce((t, v) => t + (Array.isArray(v) ? v.length : 0), 0) + 6 + (typeof gDocsCount === "function" ? gDocsCount() : 0); }
-const AVISO_PADRAO = "O Centro Médico Avelar usa seu nome e telefone para responder ao seu pedido e organizar o agendamento. Mensagens com novidades e ofertas só são enviadas se você autorizar, e você pode pedir para parar a qualquer momento respondendo \"SAIR\". Não envie informações de saúde por este canal. Saiba mais e exerça seus direitos (acesso, correção, eliminação) pelo telefone da clínica.";
+const AVISO_PADRAO = `${CL.artigo || "O"} ${CL.nome} ` + "usa seu nome e telefone para responder ao seu pedido e organizar o agendamento. Mensagens com novidades e ofertas só são enviadas se você autorizar, e você pode pedir para parar a qualquer momento respondendo \"SAIR\". Não envie informações de saúde por este canal. Saiba mais e exerça seus direitos (acesso, correção, eliminação) pelo telefone da clínica.";
 function formPerfil(uid) {
   const atual = S.mk.perfis.find(p => p._id === uid);
   abrirForm(`Perfil de ${nomeU(uid)}`, [{ id: "fP", label: "Perfil", type: "select", options: Object.entries(MK_PERFIS).filter(([k]) => k !== "gestor").map(([v, x]) => ({ v, t: x.nome })), value: atual?.perfil || "atendimento" }, { id: "fI", type: "info", html: "Gestores são definidos no sistema da clínica." }], "Salvar", async (f) => {
@@ -6331,8 +6352,8 @@ function formPerfil(uid) {
 const FIN_DEMO = ["atendimentos", "titulos", "membros", "movimentos", "repasses", "socias", "lucros", "fechamentos", "conciliacoes"];
 function finDemo(atend, titulos) {
   const d = (n) => E.addDias(hoje, n), sv = (tabAtual()?.servicos || []).filter(s => s.grupo === "Consulta médica" && s.particular > 0), pr = ["Dra. Exemplo Clínica", "Dr. Fictício Neuro", "Psi. Modelo"];
-  const membros = ["Ana Exemplo", "Bruno Fictício", "Carla Teste", "Diego Modelo", "Eva Simulada"].map((n, i) => ({ _id: "dm" + i, contrato: "CMA-D" + (i + 1), titular: n, plano: "CMA+ Individual", dependentes: [], adicionais: 0, adesao: d(-70 + i * 9), valorMensal: 49.9, status: i === 4 ? "Cancelado" : "Ativo", canceladoEm: i === 4 ? d(-6) : "", mensalidadesAnteriores: 0 }));
-  const ats = sv.length ? Array.from({ length: 34 }, (_, i) => { const s = sv[i % sv.length], cma = i % 3 === 1, v = cma ? s.cma : s.particular, dia = d(-1 - Math.floor(i * 1.6)); return { _id: "df" + i, codigo: "AT-F" + (100 + i), data: dia, competencia: dia.slice(0, 7), paciente: "P-9" + String(i).padStart(5, "0"), profissional: pr[i % 3], servico: s.servico, servicoId: s.id, grupo: s.grupo, modalidade: cma ? "CMA+" : "Particular", membroId: cma ? "dm" + i % 4 : "", status: "Realizado", precoTabela: v, desconto: 0, valorCobrado: v, repPct: cma ? s.repCma : s.repParticular, repasseFixo: 0, regra: "Exemplo", tabelaVigencia: tabAtual().vigencia, recebimentos: i % 6 === 5 ? [] : [{ id: "r", data: dia, valor: v, meio: "Pix", parcelas: 1, conta: "banco", taxa: 0, creditos: [{ n: 1, data: dia, valor: v, taxa: 0, liquido: v, conciliado: i > 8 }] }] }; }) : [];
+  const membros = ["Ana Exemplo", "Bruno Fictício", "Carla Teste", "Diego Modelo", "Eva Simulada"].map((n, i) => ({ _id: "dm" + i, contrato: "CMA-D" + (i + 1), titular: n, plano: "CMA+ Individual", dependentes: [], adicionais: 0, adesao: d(-70 + i * 9), valorMensal: 49.9, status: i === 4 ? "Cancelado" : "Ativo", canceladoEm: i === 4 ? d(-6) : "", mensalidadesAnteriores: 0 })).slice(0, CLUBE ? 5 : 0);
+  const ats = sv.length ? Array.from({ length: 34 }, (_, i) => { const s = sv[i % sv.length], cma = CLUBE && i % 3 === 1, v = cma ? s.cma : s.particular, dia = d(-1 - Math.floor(i * 1.6)); return { _id: "df" + i, codigo: "AT-F" + (100 + i), data: dia, competencia: dia.slice(0, 7), paciente: "P-9" + String(i).padStart(5, "0"), profissional: pr[i % 3], servico: s.servico, servicoId: s.id, grupo: s.grupo, modalidade: cma ? "CMA+" : "Particular", membroId: cma ? "dm" + i % 4 : "", status: "Realizado", precoTabela: v, desconto: 0, valorCobrado: v, repPct: cma ? s.repCma : s.repParticular, repasseFixo: 0, regra: "Exemplo", tabelaVigencia: tabAtual().vigencia, recebimentos: i % 6 === 5 ? [] : [{ id: "r", data: dia, valor: v, meio: "Pix", parcelas: 1, conta: "banco", taxa: 0, creditos: [{ n: 1, data: dia, valor: v, taxa: 0, liquido: v, conciliado: i > 8 }] }] }; }) : [];
   const mens = membros.slice(0, 4).map((m, i) => ({ _id: "dmr" + i, codigo: "TR-F" + i, natureza: "receber", categoria: "Mensalidade CMA+", centroCusto: "Clube CMA+", competencia: hoje.slice(0, 7), vencimento: d(i * 4 - 8), valor: 49.9, contraparte: m.titular, descricao: "Mensalidade (exemplo)", membroId: m._id, baixas: i < 2 ? [{ id: "b", data: d(i * 4 - 8), valor: 49.9, conta: "banco" }] : [], status: "Ativo" }));
   const pag = [["Aluguel e IPTU", 2500, -9, 1], ["Energia elétrica", 420, 4], ["Sistema e software", 380, 9], ["Materiais de enfermagem", 260, -2]].map(([c, v, n, pg], i) => ({ _id: "dpg" + i, codigo: "CP-F" + i, natureza: "pagar", categoria: c, centroCusto: "Administrativo", competencia: hoje.slice(0, 7), vencimento: d(n), valor: v, contraparte: "Fornecedor exemplo " + (i + 1), descricao: "Despesa fictícia", baixas: pg ? [{ id: "b", data: d(n), valor: v, conta: "banco" }] : [], status: "Ativo" }));
   return { atendimentos: [...ats, ...atend], titulos: [...titulos.map(t => ({ ...t, vencimento: t.vencimento || t.competencia, centroCusto: "Comercial e marketing", contraparte: "Meta (exemplo)" })), ...mens, ...pag], membros, movimentos: [], repasses: [], socias: [], lucros: [], fechamentos: {}, conciliacoes: {} };
@@ -6352,12 +6373,12 @@ function dadosDemo() {
     { _id: "dk2", nome: "Panfleto na praça (exemplo)", canal: "Material impresso", midiaPaga: false, status: "Ativa", inicio: d(-25), fim: d(5), codigo: "CMA-DEMO2", utm: { source: "panfleto", medium: "offline", campaign: "praca" }, objetivo: "Reconhecimento" }];
   const nomesF = ["Ana Exemplo", "Bruno Fictício", "Carla Teste", "Diego Modelo", "Eva Simulada", "Fábio Demo", "Gina Amostra", "Hugo Ilustrativo", "Iara Exemplo", "João Fictício", "Kátia Teste", "Lucas Modelo"];
   const contatos = nomesF.map((n, i) => ({ _id: "dc" + i, nome: n, telefone: `(24) 90000-00${String(i).padStart(2, "0")}`, telNorm: `+55249000000${String(i).padStart(2, "0")}`, criadoEm: t(-18 + i), status: "ativo", consentimentos: i % 3 ? [{ finalidade: "promocional", canal: "whatsapp", em: t(-18 + i) }] : [], touchpoints: i < 8 ? [{ em: t(-18 + i), canal: i < 5 ? "Meta Ads" : "Material impresso", campanhaId: i < 5 ? "dk1" : "dk2" }] : [], origemInformada: i >= 8 ? { canal: "Indicação espontânea" } : null }));
-  const atend = [0, 1, 2, 5, 8].map((i, k) => ({ _id: "da" + i, codigo: "AT-D" + k, data: d(-10 + k), paciente: "P-D" + i, profissional: "Dra. Letícia Pires", servico: "Clínica médica", grupo: "Consulta médica", modalidade: "Particular", status: "Realizado", valorCobrado: 180, repPct: 0.6, repasseFixo: 0, recebimentos: [{ id: "r" + i, data: d(-10 + k), valor: 180, taxa: 0, creditos: [{ n: 1, data: d(-10 + k), valor: 180, conciliado: k < 3 }] }] }));
-  const ops = contatos.map((c, i) => ({ _id: "do" + i, contatoId: c._id, funil: i === 11 ? "cma" : "agendamento", etapa: [0, 1, 2, 5, 8].includes(i) ? "Compareceu" : i === 3 ? "Agendado" : i === 4 ? "Aguardando resposta" : i === 11 ? "Proposta apresentada" : "Em atendimento", servico: "Clínica médica", responsavel: S.uid, entradaEm: c.criadoEm, primeiraRespostaEm: i === 7 ? null : t(-18 + i, "10:2" + (i % 10)), ultimaInteracaoEm: t(-15 + i), proximaAcao: { texto: "Retomar", data: d(1) },
+  const atend = [0, 1, 2, 5, 8].map((i, k) => ({ _id: "da" + i, codigo: "AT-D" + k, data: d(-10 + k), paciente: "P-D" + i, profissional: "Dra. Exemplo Clínica", servico: "Clínica médica", grupo: "Consulta médica", modalidade: "Particular", status: "Realizado", valorCobrado: 180, repPct: 0.6, repasseFixo: 0, recebimentos: [{ id: "r" + i, data: d(-10 + k), valor: 180, taxa: 0, creditos: [{ n: 1, data: d(-10 + k), valor: 180, conciliado: k < 3 }] }] }));
+  const ops = contatos.map((c, i) => ({ _id: "do" + i, contatoId: c._id, funil: CLUBE && i === 11 ? "cma" : "agendamento", etapa: [0, 1, 2, 5, 8].includes(i) ? "Compareceu" : i === 3 ? "Agendado" : i === 4 ? "Aguardando resposta" : CLUBE && i === 11 ? "Proposta apresentada" : "Em atendimento", servico: "Clínica médica", responsavel: S.uid, entradaEm: c.criadoEm, primeiraRespostaEm: i === 7 ? null : t(-18 + i, "10:2" + (i % 10)), ultimaInteracaoEm: t(-15 + i), proximaAcao: { texto: "Retomar", data: d(1) },
     historico: [{ de: null, para: "Novo contato", em: c.criadoEm }], agendamentos: [0, 1, 2, 3, 5, 8].includes(i) ? [{ id: "g" + i, data: d(-10 + i), status: i === 3 ? "agendado" : "realizado", criadoEm: t(-17 + i) }] : i === 6 ? [{ id: "g6", data: d(-3), status: "falta", criadoEm: t(-12) }] : [], atendimentoIds: atend.some(a => a._id === "da" + i) ? ["da" + i] : [], encerramento: i === 9 ? { tipo: "perdido", motivo: "Preço", em: t(-2), etapa: "Em atendimento" } : null }));
   const gastos = [{ _id: "dg1", campanhaId: "dk1", categoria: "Mídia paga", competencia: hoje.slice(0, 7), orcado: 1500, tituloId: "dt1", pct: 100 }, { _id: "dg2", campanhaId: "dk2", categoria: "Impressos", competencia: hoje.slice(0, 7), orcado: 400, comprometido: 380 }];
   const titulos = [{ _id: "dt1", codigo: "CP-DEMO", natureza: "pagar", categoria: "Marketing", descricao: "Impulsionamento Meta (exemplo)", valor: 900, competencia: d(-15), status: "Ativo", baixas: [{ id: "b1", data: d(-14), valor: 900 }] }];
-  return { mk: { contatos, oportunidades: ops, interacoes: [], tarefas: [], campanhas: camp, gastos, midia: [], planos: [], conteudos: [{ _id: "dct1", tema: "Como funciona o CMA+ (exemplo)", canal: "Instagram", formato: "Carrossel", status: "Revisão", saude: false, dataPrevista: d(3), versao: 1 }], biblioteca: [], autorizacoes: [], modelos: [], avaliacoes: [{ _id: "dav1", plataforma: "Perfil da Empresa no Google", data: d(-4), nota: 5, texto: "Atendimento acolhedor (exemplo).", temas: ["atendimento"] }], parceiros: [], consistencia: [], automacoes: [], execucoes: [], aprovacoes: [{ tipo: "campanha", alvoId: "dk1", decisao: "aprovado", em: t(-21) }], revisoes: [], perfis: [], agregados: [], config: S.mk.config },
+  return { mk: { contatos, oportunidades: ops, interacoes: [], tarefas: [], campanhas: camp, gastos, midia: [], planos: [], conteudos: [{ _id: "dct1", tema: CLUBE ? "Como funciona o CMA+ (exemplo)" : "Como se preparar para a consulta (exemplo)", canal: "Instagram", formato: "Carrossel", status: "Revisão", saude: false, dataPrevista: d(3), versao: 1 }], biblioteca: [], autorizacoes: [], modelos: [], avaliacoes: [{ _id: "dav1", plataforma: "Perfil da Empresa no Google", data: d(-4), nota: 5, texto: "Atendimento acolhedor (exemplo).", temas: ["atendimento"] }], parceiros: [], consistencia: [], automacoes: [], execucoes: [], aprovacoes: [{ tipo: "campanha", alvoId: "dk1", decisao: "aprovado", em: t(-21) }], revisoes: [], perfis: [], agregados: [], config: S.mk.config },
     fin: finDemo(atend, titulos) };
 }
 
@@ -6394,7 +6415,7 @@ VIEWS.mk_vitta = (v) => {
     <form class="f" onsubmit="return false"><label class="fl wide">Endereço do Supabase do Vitta Link<input id="vlBase" value="${esc(C.base || "")}" placeholder="https://xxxxxxxx.supabase.co"${ed ? "" : " disabled"}></label></form>
     <div id="vlFontes"></div>${ed ? '<div class="toolbar"><button id="vlAddF" type="button">Adicionar fonte</button><button id="vlSalvaB" type="button">Salvar endereço</button></div>' : ""}
     <h3>Gerar link e formulário de uma campanha</h3><form class="f" onsubmit="return false"><label class="fl">Campanha<select id="vlC">${M.campanhas.map(c => `<option value="${c._id}">${esc(c.nome)}</option>`).join("")}</select></label><label class="fl">Fonte<select id="vlF">${(C.fontes || []).map((f, i) => `<option value="${i}">${esc(f.nome)}</option>`).join("")}</select></label>
-      <label class="fl wide">Página de destino<input id="vlU" placeholder="https://centromedicoavelar.com.br/cma-plus"></label><label class="fl">utm_content<input id="vlCt" placeholder="anuncio-video-1"></label></form>
+      <label class="fl wide">Página de destino<input id="vlU" placeholder="${esc(CL.exemploPagina || "https://")}"></label><label class="fl">utm_content<input id="vlCt" placeholder="anuncio-video-1"></label></form>
     <div class="toolbar"><button class="pri" id="vlGera" type="button">Gerar</button></div><div id="vlOut"></div></div>`;
   if (R) {
     tabela($("vlCan"), [{ k: "canal", t: "Canal" }, { k: "via", t: "Via" }, { k: "conversas", t: "Conversas", n: 1, f: x => int(x.conversas) }, { k: "novos", t: "Novos", n: 1, f: x => int(x.novos) }, { k: "agendaram", t: "Agendaram", n: 1, f: x => int(x.agendaram) }, { k: "compareceram", t: "Compareceram", n: 1, f: x => int(x.compareceram) }, { k: "pelaIA", t: "Atendidos pela IA", n: 1, f: x => int(x.pelaIA) }], R.canais || [], { search: false, empty: "Sem conversas no período." });
@@ -6416,7 +6437,7 @@ VIEWS.mk_vitta = (v) => {
     const c = campDe($("vlC").value), f = (vlCfg().fontes || [])[+$("vlF").value], out = $("vlOut");
     if (!c) { out.innerHTML = '<p class="help">Cadastre uma campanha primeiro (Marketing → Campanhas).</p>'; return; }
     const utm = { ...c.utm, content: $("vlCt").value.trim() }, link = MK.linkUTM($("vlU").value.trim() || c.landing, utm), url = f ? VL.urlEntrada(vlCfg().base, f.token) : "";
-    const form = url ? VL.htmlFormulario(url, { utm, aviso: `Ao enviar, você concorda com o aviso de privacidade (v${cfgMk().privacidadeVersao}) do Centro Médico Avelar. Não informe sintomas ou dados de saúde.` }) : "";
+    const form = url ? VL.htmlFormulario(url, { utm, aviso: `Ao enviar, você concorda com o aviso de privacidade (v${cfgMk().privacidadeVersao}) de ${CL.nome}. Não informe sintomas ou dados de saúde.` }) : "";
     out.innerHTML = `${link ? `<p>Link rastreável da campanha: <code style="word-break:break-all">${esc(link)}</code></p>` : '<p class="help">Informe a página de destino para gerar o link.</p>'}
       ${url ? `<p>Endereço para Zapier/Make/webhook (POST): <code style="word-break:break-all">${esc(url)}</code></p><label class="fl wide">Formulário para colar no site ou landing page<textarea rows="8" readonly id="vlHtml">${esc(form)}</textarea></label><div class="toolbar"><button id="vlCopia" type="button">Copiar formulário</button></div><p class="help">O lead vai direto para o CRM do Vitta Link, com UTM e página de origem; o painel o recebe na próxima importação. Pessoa já cadastrada não é duplicada.</p>` : '<p class="help">Para gerar o formulário, salve o endereço do Supabase e uma fonte de leads acima.</p>'}`;
     if ($("vlCopia")) $("vlCopia").onclick = async () => { try { await navigator.clipboard.writeText(form); toast("Copiado"); } catch (e) { $("vlHtml").select(); toast("Selecionado: use Ctrl+C"); } };
@@ -6517,6 +6538,7 @@ function minhasFuncoes() {
 const funcoesDe = (uid) => { const u = (cfgG("perfis", {}).usuarios || {})[uid]; return u && u.funcoes ? u.funcoes : []; };
 const perfisMapa = () => Object.fromEntries(Object.entries(cfgG("perfis", {}).usuarios || {}).map(([k, v]) => [k, v.funcoes || []]));
 function gPodeVer(k) {
+  if ((CL.ocultas || []).includes(k)) return false; // área que não existe nesta clínica
   if (S.canWrite === false) return k === "mk_relat";
   if (k.startsWith("mk_") && !mkPodeVer(k)) return false;
   if (!k.startsWith("mk_") && !podeVer(k)) return false;
@@ -6547,10 +6569,14 @@ function gMontarNav() {
 }
 function menuCelular(abrir) { $("app").classList.toggle("menu-aberto", abrir); $("mAbrir").setAttribute("aria-expanded", String(abrir)); if (abrir) $("lateral").querySelector("button,input").focus(); }
 function trocarSistema() {
-  abrir("Trocar de sistema", `<p class="lead">Cada clínica tem o próprio sistema, com o próprio login. Ele abre em outra aba e o CMA 360 continua aqui.</p><div class="sist">${(window.CMA360_SISTEMAS || []).filter(x => x.url).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.icone)}" alt=""><span><b>${esc(x.nome)}</b><small>${esc(x.texto)}</small></span></a>`).join("")}</div>`, [{ t: "Fechar", f: () => dlg.close() }]);
+  const lin = (x, tag, attr) => `<${tag} ${attr}><img src="${esc(x.icone)}" alt=""><span><b>${esc(x.nome)}</b><small>${esc(x.texto)}</small></span></${tag}>`;
+  const L = window.CMA360_SISTEMAS || [], paineis = L.filter(x => x.painel && x.painel !== CL.id), sist = L.filter(x => x.url);
+  abrir("Trocar de sistema", `${paineis.length ? `<p class="lead">Outro painel de gestão. Cada um tem o próprio login e abre aqui mesmo.</p><div class="sist">${paineis.map(x => lin(x, "button", `type="button" data-painel="${esc(x.painel)}"`)).join("")}</div>` : ""}
+    <p class="lead">Sistema de cada clínica. Abre em outra aba e o CMA 360 continua aqui.</p><div class="sist">${sist.map(x => lin(x, "a", `href="${esc(x.url)}" target="_blank" rel="noopener"`)).join("")}</div>`, [{ t: "Fechar", f: () => dlg.close() }]);
+  $("dlgB").querySelectorAll("[data-painel]").forEach(b => b.onclick = () => window.cma360Abrir(b.dataset.painel));
 }
-function favoritos() { try { return JSON.parse(localStorage.getItem("cma-360-fav") || "[]"); } catch (e) { return []; } }
-function irPara(k) { if (!gPodeVer(k)) { toast("Sem acesso a esta área."); return; } S.tab = k; try { localStorage.setItem("cma-fin2-tab", k); } catch (e) {} menuCelular(false); montarNav(); render(); window.scrollTo(0, 0); }
+function favoritos() { try { return JSON.parse(localStorage.getItem(chaveLocal("cma-360-fav")) || "[]"); } catch (e) { return []; } }
+function irPara(k) { if (!gPodeVer(k)) { toast("Sem acesso a esta área."); return; } S.tab = k; try { localStorage.setItem(chaveLocal("cma-fin2-tab"), k); } catch (e) {} menuCelular(false); montarNav(); render(); window.scrollTo(0, 0); }
 function montarTopo() {
   const nav = $("tabs"), box = document.createElement("div"); box.id = "gTopo"; box.className = "gtopo";
   box.innerHTML = `<div class="gbusca">${svgI('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/>', 16)}<input type="search" id="gBusca" placeholder="Buscar em tudo" aria-label="Buscar pessoas, itens, documentos e telas" enterkeyhint="search"></div>
@@ -6566,7 +6592,7 @@ function montarTopo() {
   $("gSair").onclick = () => window.cma360Sair && window.cma360Sair();
   $("gAcao").onchange = () => { const i = $("gAcao").value; $("gAcao").value = ""; if (i !== "") { menuCelular(false); ACOES_RAPIDAS[+i].f(); } };
   $("gBusca").addEventListener("keydown", e => { if (e.key === "Enter") { menuCelular(false); buscaGlobal($("gBusca").value); } });
-  $("gFavBtn").onclick = () => { let f = favoritos(); f = f.includes(S.tab) ? f.filter(x => x !== S.tab) : [...f, S.tab].slice(-12); try { localStorage.setItem("cma-360-fav", JSON.stringify(f)); } catch (e) {} montarNav(); };
+  $("gFavBtn").onclick = () => { let f = favoritos(); f = f.includes(S.tab) ? f.filter(x => x !== S.tab) : [...f, S.tab].slice(-12); try { localStorage.setItem(chaveLocal("cma-360-fav"), JSON.stringify(f)); } catch (e) {} montarNav(); };
   nav.addEventListener("click", e => { const b = e.target.closest("button[data-g]"); if (!b) return; const k = b.dataset.g, app = $("app");
     if (app.classList.contains("recolhido") && innerWidth > 900) { recolher(false); gruposAbertos.delete("-" + k); if (k !== grupoDe(S.tab).k) gruposAbertos.add(k); montarNav(); return; }
     const marca = k === "_fav" || k === grupoDe(S.tab).k ? "-" + k : k; if (gruposAbertos.has(marca)) gruposAbertos.delete(marca); else gruposAbertos.add(marca); montarNav(); });
@@ -6583,7 +6609,7 @@ S.g = { cad: [], rec: [], agenda: [], ops: [], estmov: [], aprov: [], rh: [], tr
 S.gDemo = null;
 const GS = () => S.gDemo || S.g;
 const cfgG = (k, d) => { const v = GS().cfg[k]; return v === undefined || v === null ? d : v; };
-const geral = () => Object.assign({ alcadas: G.ALCADA_PADRAO, rateio: "minutos", reservaMeses: 1, esperaLimiteDias: null, faltasLimite: null, diaFechamento: 10, unidade: "Centro Médico Avelar", tribPct: null }, cfgG("geral", {}));
+const geral = () => Object.assign({ alcadas: G.ALCADA_PADRAO, rateio: "minutos", reservaMeses: 1, esperaLimiteDias: null, faltasLimite: null, diaFechamento: 10, unidade: CL.nome, tribPct: null }, cfgG("geral", {}));
 const gOps = (tipo) => GS().ops.filter(x => x.tipo === tipo && x.status !== "Excluído");
 const gRec = (tipo) => GS().rec.filter(x => x.tipo === tipo && x.ativo !== false);
 const gRecTodos = (tipo) => GS().rec.filter(x => x.tipo === tipo);
@@ -6662,9 +6688,9 @@ const TIPO_MOV = { entrada: "Entrada", saida: "Saída", perda: "Perda", vencimen
 
 /* ---------- ações rápidas ---------- */
 const ACOES_RAPIDAS = [
-  { t: "Novo agendamento", f: () => (gPodeVer("o_agenda") ? formAgendamentoG() : toast("Sem acesso à agenda.")) },
+  ...(SO_SIS ? [] : [{ t: "Novo agendamento", f: () => (gPodeVer("o_agenda") ? formAgendamentoG() : toast("Sem acesso à agenda.")) },
   { t: "Registrar atendimento", f: () => (gPodeVer("atend") ? formAtendimento() : toast("Sem acesso.")) },
-  { t: "Conta a pagar", f: () => (gPodeVer("pagar") ? formTitulo("pagar") : toast("Sem acesso.")) },
+  { t: "Conta a pagar", f: () => (gPodeVer("pagar") ? formTitulo("pagar") : toast("Sem acesso.")) }]),
   { t: "Requisição de compra", f: () => (gPodeVer("s_req") ? formRequisicao() : toast("Sem acesso.")) },
   { t: "Ordem de serviço", f: () => formOS() },
   { t: "Notificação / reclamação", f: () => formNotificacao() },
@@ -6711,7 +6737,7 @@ function fluxosCaixa(dias = 90) {
   const prazo = cfg("diasAtrasoAtendimento", 7);
   for (const a of Fs.atendimentos || []) { const s = E.aReceber(a); if (s > 0.004) { const d = E.addDias(a.data, prazo); out.push({ data: d < hoje ? hoje : d, valor: s, natureza: "estimado", desc: `Atendimento ${a.codigo} a receber`, origem: "Atendimentos a receber (data estimada)" }); } }
   let repPend = 0; for (const a of Fs.atendimentos || []) repPend += Math.max(0, E.repasseDevido(a) - E.repassePago(a._id, Fs.repasses || []));
-  if (repPend > 0.004 && S.canEdit !== false) { const dia = String(cfg("diaPagamentoRepasse", 10)).padStart(2, "0"); let d = hoje.slice(0, 8) + dia; if (d <= hoje) d = E.addMes(hoje.slice(0, 7), 1) + "-" + dia; out.push({ data: d, valor: -G.r2(repPend), natureza: "estimado", desc: "Repasses devidos ainda não pagos", origem: "Repasses (dia de pagamento: hipótese)" }); }
+  if (repPend > 0.004 && S.canEdit !== false) { const dia = String(S.politicas?.repasse?.diaPagamento || cfg("diaPagamentoRepasse", 10)).padStart(2, "0"); let d = hoje.slice(0, 8) + dia; if (d <= hoje) d = E.addMes(hoje.slice(0, 7), 1) + "-" + dia; out.push({ data: d, valor: -G.r2(repPend), natureza: "estimado", desc: "Repasses devidos ainda não pagos", origem: "Repasses (dia de pagamento: hipótese)" }); }
   const meses = []; for (let m = hoje.slice(0, 7); m <= fim.slice(0, 7); m = E.addMes(m, 1)) meses.push(m);
   for (const mb of Fs.membros || []) { if (mb.status === "Cancelado") continue; const dia = String(Math.min(28, +(mb.adesao || "").slice(8, 10) || 10)).padStart(2, "0");
     for (const m of meses) { const d = m + "-" + dia; if (d < hoje || d > fim) continue; if ((Fs.titulos || []).some(t => t.categoria === "Mensalidade CMA+" && t.membroId === mb._id && (t.competencia || "").slice(0, 7) === m)) continue;
@@ -6835,7 +6861,7 @@ function centralHoje(c) {
   </div>
   <div class="grid two" style="margin-top:12px">
     <div class="panel"><h3>Pendências prioritárias</h3><div id="cAl">${vis.slice(0, 6).map(a => alertaCard(a, true)).join("") || '<div class="empty">Nenhum alerta aberto pelas regras ativas.</div>'}</div>${vis.length > 6 ? `<button type="button" class="sm" data-ir="c_alertas">Ver todos (${vis.length})</button>` : ""}</div>
-    <div class="panel"><h3>Agenda do dia</h3>${semAgenda ? '<div class="empty">Sem agenda registrada. Ela pode ser feita aqui ou importada do sistema do CMA (só com código do paciente).</div>' : agendaResumoHTML(its)}<button type="button" class="sm" data-ir="o_fila">Abrir recepção e fila</button></div>
+    <div class="panel"><h3>Agenda do dia</h3>${semAgenda ? '<div class="empty">Sem agenda registrada. Ela pode ser feita aqui ou importada do sistema da clínica (só com código do paciente).</div>' : agendaResumoHTML(its)}<button type="button" class="sm" data-ir="o_fila">Abrir recepção e fila</button></div>
   </div>
   <div class="grid two" style="margin-top:12px">
     <div class="panel"><h3>Profissionais e salas hoje</h3>${disp.length ? `<table><thead><tr><th>Profissional</th><th>Horário</th><th>Sala</th><th class="n">Livre</th></tr></thead><tbody>${[...new Set(disp.map(g => g.prof))].map(p => { const gs = disp.filter(g => g.prof === p); const livre = G.minutosDisponiveis(R, hoje, p) - E.sum(ativos.filter(i => i.prof === p), i => +i.dur); return `<tr><td>${esc(p)}</td><td>${gs.map(g => g.inicio + "–" + g.fim).join(", ")}</td><td>${esc(gs.map(g => salaNome(g.sala)).join(", "))}</td><td class="n">${hTxt(Math.max(0, livre))}</td></tr>`; }).join("")}</tbody></table>` : '<div class="empty">Nenhuma grade de horário para hoje.</div>'}</div>
@@ -6873,9 +6899,9 @@ function centralMes(c) {
     ${kpi({ l: "Atendimentos realizados", v: D.qtdAt, fmt: int, s: `${D.pagantes} pagante(s)`, formula: "atendimentos realizados no mês (financeiro)", fonte: "Atendimentos", periodo: mesNome(m) })}
     ${kpiG(ia.ocupacao, pct, { periodo: `${mesNome(m)} até hoje` })}${kpiG(ia.utilizacao, pct, { periodo: `${mesNome(m)} até hoje` })}${kpiG(ia.faltas, pct, { periodo: `${mesNome(m)} até hoje` })}
   </div>
-  <h2>Marketing, CMA+, qualidade e equipe</h2><div class="grid kpis">
+  <h2>Marketing, ${CLUBE ? "CMA+, " : ""}qualidade e equipe</h2><div class="grid kpis">
     ${I ? kpi({ l: "Novos contatos", v: I.novosContatos.valor, fmt: int, s: `${int(I.agendamentos.valor)} agendamento(s) · ${int(I.novosPacientes.valor)} paciente(s) novo(s) atendido(s)`, formula: I.novosContatos.formula, fonte: I.novosContatos.fonte, periodo: mesNome(m) }) : ""}
-    ${kpi({ l: "CMA+ ativos", v: membros.filter(x => x.s.status === "Ativo").length, fmt: int, s: `${membros.filter(x => x.s.status === "Inadimplente").length} inadimplente(s)`, formula: "contratos não cancelados e adimplentes", fonte: "Membros CMA+", periodo: "posição atual" })}
+    ${!CLUBE ? "" : kpi({ l: "CMA+ ativos", v: membros.filter(x => x.s.status === "Ativo").length, fmt: int, s: `${membros.filter(x => x.s.status === "Inadimplente").length} inadimplente(s)`, formula: "contratos não cancelados e adimplentes", fonte: "Membros CMA+", periodo: "posição atual" })}
     ${kpiG(acoesI.noPrazo, pct, { periodo: mesNome(m) })}
     ${kpiG(tr.emDia, pct, { periodo: "posição atual" })}
   </div>
@@ -6947,7 +6973,7 @@ const ROTINAS_GESTOR = {
     ["f_margem", "Margem por serviço e ponto de equilíbrio", () => ""],
     ["f_orc", "Orçamento × realizado por categoria", () => `${orcamentoDesvios(mesAnterior()).filter(o => o.realizado > o.orcado).length} categoria(s) acima`],
     ["repasses", "Repasses do mês: conferência e pagamento", () => ""],
-    ["cma", "CMA+: adesões, inadimplência, cancelamentos e utilização", () => `${fatos().inadimplentes.length} inadimplente(s)`],
+    ...(CLUBE ? [["cma", "CMA+: adesões, inadimplência, cancelamentos e utilização", () => `${fatos().inadimplentes.length} inadimplente(s)`]] : []),
     ["q_aud", "Qualidade: auditorias, notificações, reclamações e experiência", () => ""],
     ["q_docs", "Documentos e contratos que vencem em 90 dias", () => `${gDocs("doc").filter(d => d.validade && d.validade <= E.addDias(hoje, 90)).length} documento(s)`],
     ["x_reun", "Reunião das sócias: pauta automática, decisões e próximos passos", () => `${gOps("decisao").filter(d => d.status !== "Decidida").length} decisão(ões) pendente(s)`],
@@ -7035,7 +7061,7 @@ function respostaHTML(r) {
 }
 async function iaLer(r, pergunta) {
   const out = $("iaTxt"); out.hidden = false; out.textContent = "Analisando…";
-  const prompt = `Você apoia o gestor do Centro Médico Avelar. Use SOMENTE o JSON abaixo (já calculado pelo sistema, apenas agregados, sem dados de pacientes). Regras: separe em três blocos "Fatos", "Associações" e "Hipóteses"; cite período e fonte; não invente números; diga quando algo não está disponível; não afirme causalidade sem evidência; não dê orientação clínica; não execute nem prometa executar ações (publicar, pagar, contratar, enviar mensagens) — apenas sugira passos para um usuário autorizado decidir. Responda em português do Brasil, em até 12 linhas.
+  const prompt = `Você apoia o gestor da clínica ${CL.nome}. Use SOMENTE o JSON abaixo (já calculado pelo sistema, apenas agregados, sem dados de pacientes). Regras: separe em três blocos "Fatos", "Associações" e "Hipóteses"; cite período e fonte; não invente números; diga quando algo não está disponível; não afirme causalidade sem evidência; não dê orientação clínica; não execute nem prometa executar ações (publicar, pagar, contratar, enviar mensagens) — apenas sugira passos para um usuário autorizado decidir. Responda em português do Brasil, em até 12 linhas.
 Pergunta: ${pergunta || r.pergunta}
 Dados: ${JSON.stringify(r).replace(/P-\d{3,}/g, "P-***")}`;
   try { await S.sample(prompt, { onText: ({ text }) => { out.textContent = text; }, modelTier: "default" }); } catch (e) { out.textContent = e?.code === "not_granted" ? "Permissão para o assistente não concedida." : e?.code === "rate_limited" ? "Muitas perguntas seguidas; tente em instantes." : "Assistente indisponível agora."; }
@@ -7066,17 +7092,17 @@ function simulacaoUI(c) {
   const campos = [["volumePct", "Volume de atendimentos (%)", 0], ["precoPct", "Preço médio (%)", 0], ["fixosDelta", "Custos fixos (R$/mês a mais)", 0], ["repasseDeltaPP", "Repasse (pontos percentuais a mais)", 0], ["horasExtrasSemana", "Ampliação de horário (h/semana)", 0],
     ["contr_custo", "Contratação: custo mensal (R$)", 0], ["contr_horas", "Contratação: horas/semana", 0], ["sala_custo", "Sala adicional: custo mensal (R$)", 0], ["sala_horas", "Sala adicional: horas/semana", 0],
     ["camp_orc", "Campanha: orçamento mensal (R$)", 0], ["camp_cpl", "Campanha: custo por contato (R$, hipótese)", 0], ["camp_ag", "Campanha: contatos que agendam (%, hipótese)", 0], ["camp_comp", "Campanha: agendados que comparecem (%, hipótese)", 0],
-    ["cma_n", "CMA+: novas adesões", 0], ["cma_m", "CMA+: mensalidade (R$)", 0], ["cma_min", "CMA+: minutos de uso por membro/mês", 0], ["inv_v", "Investimento (R$)", 0], ["inv_m", "Investimento no mês nº", 1], ["meses", "Horizonte (meses)", 12]];
+    ...(CLUBE ? [["cma_n", "CMA+: novas adesões", 0], ["cma_m", "CMA+: mensalidade (R$)", 0], ["cma_min", "CMA+: minutos de uso por membro/mês", 0]] : []), ["inv_v", "Investimento (R$)", 0], ["inv_m", "Investimento no mês nº", 1], ["meses", "Horizonte (meses)", 12]];
   c.innerHTML = `<div class="notice">Base: ${mesNome(b.mes)} (filtro "Até"). Receita de atendimentos ${brl(b.receita)}, ${int(b.atendimentos)} atendimento(s), MC ${pct(b.mcPct)}, custos fixos ${brl(b.fixos)}, capacidade ${minTxt(b.minutosDisponiveis)}${b.semGrade ? " (sem grade: usando os minutos realizados como capacidade)" : ""}, lista de espera ${minTxt(b.demandaReprimidaMin)}. <b>Simulação: nada é gravado nem alterado.</b></div>
     <form class="f" id="simF" style="margin-top:10px">${campos.map(([k, l, d]) => `<label class="fl">${esc(l)}<input type="number" step="any" id="sm_${k}" value="${d}"></label>`).join("")}</form><div id="simR"></div>`;
-  const calc = () => { const g = (k) => +($("sm_" + k).value || 0);
+  const calc = () => { const g = (k) => +($("sm_" + k)?.value || 0);
     const r = G.simular(b, { volumePct: g("volumePct") / 100, precoPct: g("precoPct") / 100, fixosDelta: g("fixosDelta"), repasseDeltaPP: g("repasseDeltaPP"), horasExtrasSemana: g("horasExtrasSemana"),
       contratacao: g("contr_custo") || g("contr_horas") ? { custoMes: g("contr_custo"), horasSemana: g("contr_horas") } : null, sala: g("sala_custo") || g("sala_horas") ? { custoMes: g("sala_custo"), horasSemana: g("sala_horas") } : null,
       campanha: g("camp_orc") ? { orcamento: g("camp_orc"), cpl: g("camp_cpl"), taxaAgend: g("camp_ag") / 100, comparecimento: g("camp_comp") / 100 } : null, cma: g("cma_n") ? { adesoes: g("cma_n"), mensal: g("cma_m"), minutosPorMembro: g("cma_min") } : null,
       investimento: g("inv_v") ? { valor: g("inv_v"), mes: g("inv_m") } : null, meses: g("meses") || 12 });
     $("simR").innerHTML = `<div class="grid kpis" style="margin-top:12px">
       ${kpi({ l: "Resultado mensal simulado", v: r.resultadoMes, fmt: brl, tag: "est", s: `base ${brl(r.resultadoBase)} · Δ ${brl(r.deltaResultado)}`, formula: "MC simulada − custos fixos simulados", fonte: "Simulação" })}
-      ${kpi({ l: "Margem de contribuição", v: r.mcMes, fmt: brl, tag: "est", s: `MC% ${pct(r.mcPct)}`, formula: "receita × MC% + mensalidades CMA+", fonte: "Simulação" })}
+      ${kpi({ l: "Margem de contribuição", v: r.mcMes, fmt: brl, tag: "est", s: `MC% ${pct(r.mcPct)}`, formula: CLUBE ? "receita × MC% + mensalidades CMA+" : "receita × MC%", fonte: "Simulação" })}
       ${kpi({ l: "Utilização da capacidade", v: r.utilizacao, fmt: pct, tag: "est", s: r.limitada ? `<span style="color:var(--warn)">demanda acima da capacidade: ${minTxt(r.demandaNaoAtendidaMin)}/mês sem vaga</span>` : "", formula: "minutos realizados ÷ minutos disponíveis", fonte: "Simulação" })}
       ${kpi({ l: "Espera estimada ao fim", v: r.serie.slice(-1)[0].esperaDias, fmt: x => nN(x) + " dias úteis", tag: "est", formula: "fila acumulada ÷ capacidade diária", fonte: "Simulação" })}
       ${kpi({ l: "Carga por profissional", v: r.cargaHorasSemanaPorProf, fmt: x => nN(x) + " h/semana", tag: "est", formula: "minutos realizados ÷ 60 ÷ 4,33 ÷ profissionais", fonte: "Simulação" })}
@@ -7128,6 +7154,7 @@ async function salvarAgendamento(it, resumo, antes) { const r = await gravarNoDi
 
 /* ---------- formulário de agendamento ---------- */
 function formAgendamentoG(pre) {
+  if (SO_SIS) { toast("Marque a consulta no sistema da clínica. Ela aparece aqui em até 15 minutos."); return; }
   pre = pre || {}; if (!podeEditarG()) { toast(S.gDemo ? "Modo demonstração: nada é gravado." : "Sem permissão."); return; }
   const R = RG();
   const campos = [{ id: "gDia", label: "Dia", type: "date", value: pre.dia || hoje, required: true }, { id: "gIni", label: "Início", type: "time", value: pre.inicio || "08:00", required: true },
@@ -7135,7 +7162,7 @@ function formAgendamentoG(pre) {
     { id: "gServ", label: "Serviço", type: "select", options: servicosTab(), value: pre.servico || "", required: true, wide: true },
     { id: "gDur", label: "Duração (min)", type: "number", step: 5, min: 5, value: pre.dur || "" , help: "Vem do cadastro do serviço; altere só se necessário." },
     { id: "gSala", label: "Sala", type: "select", options: optsSalas("Sem sala"), value: pre.sala || "" }, { id: "gEq", label: "Equipamento reservado", type: "select", options: optsEquip("Nenhum"), value: (pre.equip || [])[0] || "" },
-    { id: "gPac", label: "Paciente (código do sistema)", value: pre.paciente || "", required: true, placeholder: "P-000123", help: "Só o código. Nome, telefone e dados clínicos ficam no sistema do CMA." },
+    { id: "gPac", label: "Paciente (código do sistema)", value: pre.paciente || "", required: true, placeholder: "P-000123", help: "Só o código. Nome, telefone e dados clínicos ficam no sistema da clínica." },
     { id: "gSol", label: "Data em que o paciente pediu", type: "date", value: pre.solicitadoEm || hoje, help: "Usada no indicador de tempo até o atendimento." },
     { id: "gCanal", label: "Canal do pedido", type: "select", options: CANAIS_AG, value: pre.canal || "Telefone" },
     { id: "gObs", label: "Observação administrativa", wide: true, value: pre.obs || "", help: "Sem sintomas, diagnóstico ou relato clínico." },
@@ -7174,9 +7201,9 @@ function detalheAgendamento(it) {
   if (ok("Cancelado")) bt.push({ t: "Cancelar", f: () => cancelarAg(it) });
   if (ed && (G.podeMudar(it.status, "Reagendado") || it.status === "Faltou") && !it.reagendadoPara) bt.push({ t: "Reagendar", f: () => reagendarAg(it) });
   if (ed && G.ATIVO(it)) bt.push({ t: "Remanejar", f: () => { dlg.close(); formAgendamentoG({ ...it }); } });
-  if (it.status === "Concluído" && !it.atendimentoId && gPodeVer("atend") && podeEditarG()) bt.push({ t: "Encerramento administrativo", pri: true, f: () => encerrarAg(it) });
+  if (!SO_SIS && it.status === "Concluído" && !it.atendimentoId && gPodeVer("atend") && podeEditarG()) bt.push({ t: "Encerramento administrativo", pri: true, f: () => encerrarAg(it) });
   bt.push({ t: "Fechar", f: () => dlg.close() });
-  abrir(`${it.paciente || "—"} · ${fmtD(it.dia)} ${it.inicio}`, `${sis ? '<div class="notice">Agendamento importado do sistema do CMA: alterações de horário e status são feitas lá e chegam na próxima importação. Aqui só é possível o encerramento administrativo.</div>' : ""}
+  abrir(`${it.paciente || "—"} · ${fmtD(it.dia)} ${it.inicio}`, `${sis ? `<div class="notice">Agendamento importado do sistema da clínica: alterações de horário e status são feitas lá e chegam na próxima importação.${SO_SIS ? "" : " Aqui só é possível o encerramento administrativo."}</div>` : ""}
     <dl class="meta"><dt>Status</dt><dd>${pillTxt(it.status, it.status === "Concluído" ? "ok" : it.status === "Faltou" || it.status === "Cancelado" ? "bd" : "nt")}</dd><dt>Profissional</dt><dd>${esc(it.prof)}</dd><dt>Serviço</dt><dd>${esc(it.servico)} · ${it.dur} min</dd>
     <dt>Sala / equipamento</dt><dd>${esc(salaNome(it.sala))}${(it.equip || []).length ? " · " + esc(it.equip.map(equipNome).join(", ")) : ""}</dd><dt>Pedido em</dt><dd>${fmtD(it.solicitadoEm)} · ${esc(it.canal || "")}</dd>
     ${it.chegada || it.inicioReal ? `<dt>Horários reais</dt><dd>chegada ${it.chegada || "—"} · início ${it.inicioReal || "—"} · fim ${it.fimReal || "—"}</dd>` : ""}
@@ -7216,18 +7243,18 @@ function encerrarAg(it) {
 VIEWS.o_agenda = (v) => {
   const R = RG(), modo = estadoUI.agModo || "dia", dia = estadoUI.agDia || hoje, fp = estadoUI.agProf || "", fs = estadoUI.agSala || "";
   const filtra = (i) => (!fp || i.prof === fp) && (!fs || i.sala === fs);
-  v.innerHTML = cab("Agenda", "Por profissional, serviço e sala, com duração por tipo de atendimento, bloqueios e prevenção de conflitos de profissional, sala e equipamento. Sobreagendamento não é padrão: encaixes fora da grade exigem confirmação. O paciente aparece só pelo código; os dados de identificação ficam no sistema do CMA.",
+  v.innerHTML = cab("Agenda", "Por profissional, serviço e sala, com duração por tipo de atendimento, bloqueios e prevenção de conflitos de profissional, sala e equipamento. Sobreagendamento não é padrão: encaixes fora da grade exigem confirmação. O paciente aparece só pelo código; os dados de identificação ficam no sistema da clínica.",
     `<div class="toolbar">${segHTML("agM", [["dia", "Dia"], ["semana", "Semana"]], modo)}<button type="button" id="agAnt">◀</button><input type="date" id="agDia" value="${dia}" style="width:auto"><button type="button" id="agProx">▶</button><button type="button" id="agHoje">Hoje</button>
       <select id="agProf" style="width:auto"><option value="">Todos os profissionais</option>${profs().map(p => `<option${p === fp ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
       <select id="agSala" style="width:auto"><option value="">Todas as salas</option>${gRec("sala").map(s => `<option value="${s._id}"${s._id === fs ? " selected" : ""}>${esc(s.nome)}</option>`).join("")}</select><span class="sp"></span>
-      ${podeEditarG() ? '<button class="pri" type="button" id="agNovo">Novo agendamento</button>' : ""}</div><div id="agC"></div>`);
+      ${podeEditarG() && !SO_SIS ? '<button class="pri" type="button" id="agNovo">Novo agendamento</button>' : ""}</div><div id="agC"></div>`);
   segOn("agM", x => { estadoUI.agModo = x; render(); });
   const mv = (n) => { estadoUI.agDia = E.addDias(dia, n); render(); };
   $("agAnt").onclick = () => mv(modo === "dia" ? -1 : -7); $("agProx").onclick = () => mv(modo === "dia" ? 1 : 7); $("agHoje").onclick = () => { estadoUI.agDia = hoje; render(); };
   $("agDia").onchange = () => { estadoUI.agDia = $("agDia").value || hoje; render(); }; $("agProf").onchange = () => { estadoUI.agProf = $("agProf").value; render(); }; $("agSala").onchange = () => { estadoUI.agSala = $("agSala").value; render(); };
   if ($("agNovo")) $("agNovo").onclick = () => formAgendamentoG({ dia, prof: fp, sala: fs });
   const c = $("agC");
-  if (!R.grades.length && !R.itens.length) { c.innerHTML = `<div class="notice">Para usar a agenda, cadastre salas, serviços (duração) e as grades de horário dos profissionais em <a href="#" id="agRec">Salas, serviços e grades</a>, ou importe a agenda do sistema do CMA.</div>`; $("agRec").onclick = (e) => { e.preventDefault(); irPara("o_rec"); }; return; }
+  if (!R.grades.length && !R.itens.length) { c.innerHTML = `<div class="notice">Para usar a agenda, cadastre salas, serviços (duração) e as grades de horário dos profissionais em <a href="#" id="agRec">Salas, serviços e grades</a>, ou importe a agenda do sistema da clínica.</div>`; $("agRec").onclick = (e) => { e.preventDefault(); irPara("o_rec"); }; return; }
   if (modo === "dia") {
     const its = R.itens.filter(i => i.dia === dia && filtra(i));
     const ind = G.indisponibilidades(R).filter(x => x.de.slice(0, 10) <= dia && x.ate.slice(0, 10) >= dia);
@@ -7333,7 +7360,7 @@ VIEWS.o_rec = (v) => {
      <div class="panel"><h3>Serviços: duração e equipamento exigido</h3>${ed ? '<button type="button" class="sm" id="rcT">Definir duração de serviço</button>' : ""}<div id="rcTL"></div></div></div>
     <div class="panel" style="margin-top:12px"><h3>Grades de horário dos profissionais</h3>${ed ? '<button type="button" class="sm" id="rcG">Nova grade</button>' : ""}<div id="rcGL"></div></div>
     <div class="panel" style="margin-top:12px"><h3>Bloqueios e indisponibilidades</h3>${podeEditarG() ? '<button type="button" class="sm" id="rcB">Novo bloqueio</button>' : ""}<div id="rcBL"></div></div>
-    <div class="panel" style="margin-top:12px"><h3>Integração com o sistema do CMA</h3><p class="help">O sistema exporta <code>cma_agenda_AAAA-MM-DD.json</code> (formato <code>cma-agenda</code> v1) só com código do paciente, horários e status. A importação é idempotente: reimportar não duplica, e um registro com nome de paciente ou campo clínico é recusado.</p>${podeEditarG() ? '<button type="button" id="rcImp">Importar agenda do sistema</button> <button type="button" id="rcMod">Baixar modelo do arquivo</button>' : ""}</div>`);
+    <div class="panel" style="margin-top:12px"><h3>Integração com o sistema da clínica</h3><p class="help">${SO_SIS ? "A agenda do sistema já chega sozinha a cada 15 minutos. A importação por arquivo só serve para casos especiais. " : ""}O sistema exporta <code>cma_agenda_AAAA-MM-DD.json</code> (formato <code>cma-agenda</code> v1) só com código do paciente, horários e status. A importação é idempotente: reimportar não duplica, e um registro com nome de paciente ou campo clínico é recusado.</p>${podeEditarG() ? '<button type="button" id="rcImp">Importar agenda do sistema</button> <button type="button" id="rcMod">Baixar modelo do arquivo</button>' : ""}</div>`);
   tabela($("rcSL"), [{ k: "nome", t: "Sala" }, { k: "uso", t: "Uso" }, { k: "at", t: "", f: x => x.ativo === false ? "inativa" : "" }], gRecTodos("sala"), { search: false, empty: "Nenhuma sala.", onRow: ed ? (x) => formSala(x) : null });
   tabela($("rcTL"), [{ k: "servico", t: "Serviço" }, { k: "dur", t: "Minutos", n: 1 }, { k: "eq", t: "Exige", f: x => esc((x.equip || []).map(equipNome).join(", ") || "—") }], gRec("tipoat"), { search: false, empty: "Sem durações: a agenda usa 30 minutos.", onRow: ed ? (x) => formTipoAt(x) : null });
   const DS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -8026,7 +8053,7 @@ function formDoc(d) { d = d || {}; abrirForm("Documento", [{ id: "dT", label: "T
   async (x) => { const up = await enviarArquivo("dF"); if (up.erro) return { erro: up.erro }; await gravarG("docs", d._id || novoIdG("docs"), { tipo: "doc", titulo: x.dT, categoria: x.dC, numero: x.dN, emissor: x.dE, responsavel: x.dR, versao: x.dV, emissao: x.dEm, validade: x.dSv ? "" : x.dVa, semValidade: x.dSv, lembretes: x.dL.split(",").map(Number).filter(n => n > 0), link: x.dLk, assetId: up.id || d.assetId || "", status: x.dSt }, "Documento " + x.dT, d._id ? d : null); }); }
 function formReq(r) { r = r || {}; const ds = gDocs("doc");
   abrirForm("Exigência", [{ id: "rE", label: "Exigência", value: r.exigencia || "", required: true, wide: true }, { id: "rF", label: "Fonte oficial", value: r.fonte || "", wide: true }, { id: "rU", label: "URL da fonte", value: r.fonteUrl || "", wide: true }, { id: "rT", label: "Tipo de fonte", type: "select", options: ["Legislação obrigatória", "Norma ética profissional", "Orientação técnica", "Evidência científica", "Decisão interna"], value: r.tipoFonte || "Legislação obrigatória" },
-    { id: "rS", label: "Serviço abrangido", value: r.servicos || "Todos" }, { id: "rA", label: "Aplicabilidade ao CMA", type: "select", options: ["A verificar", "Aplica", "Não se aplica"], value: r.aplicabilidade || "A verificar" }, { id: "rJ", label: "Justificativa da aplicabilidade", wide: true, value: r.justificativa || "" },
+    { id: "rS", label: "Serviço abrangido", value: r.servicos || "Todos" }, { id: "rA", label: "Aplicabilidade à clínica", type: "select", options: ["A verificar", "Aplica", "Não se aplica"], value: r.aplicabilidade || "A verificar" }, { id: "rJ", label: "Justificativa da aplicabilidade", wide: true, value: r.justificativa || "" },
     { id: "rR", label: "Responsável", type: "select", options: [{ v: "", t: "—" }, ...RESP_FUNCOES, ...optsColab()], value: r.responsavel || "gestor" }, { id: "rEv", label: "Evidência (documento)", type: "select", options: [{ v: "", t: "—" }, ...ds.map(d => ({ v: d._id, t: d.titulo }))], value: (r.evidencias || [])[0] || "" }, { id: "rRv", label: "Próxima revisão", type: "date", value: r.revisaoEm || E.addDias(hoje, 365) },
     { id: "rOk", label: "Conferi a evidência contra a fonte", type: "check", value: !!r.validadoPor }], "Salvar", async (x) => { if (x.rA === "Não se aplica" && !x.rJ) return { erro: "Justifique por que não se aplica." };
     await gravarG("docs", r._id || novoIdG("docs"), { tipo: "req", exigencia: x.rE, fonte: x.rF, fonteUrl: x.rU, tipoFonte: x.rT, servicos: x.rS, aplicabilidade: x.rA, justificativa: x.rJ, responsavel: x.rR, evidencias: x.rEv ? [x.rEv] : [], revisaoEm: x.rRv, validadoPor: x.rOk ? (r.validadoPor || S.uid) : "", validadoEm: x.rOk ? (r.validadoEm || agoraISO()) : "" }, "Exigência " + x.rE.slice(0, 60), r._id ? r : null); }); }
@@ -8043,7 +8070,7 @@ const MATRIZ_INICIAL = [
   ["Publicidade médica conforme o CFM", "Resolução CFM 2.336/2023 e Manual de Publicidade Médica", "https://publicidademedica.cfm.org.br/", "Norma ética profissional", "Marketing (médicos)"],
   ["Publicidade de psicologia, fonoaudiologia e enfermagem conforme cada conselho", "Resoluções do CFP, CFFa e Cofen (a pesquisar)", "", "Norma ética profissional", "Marketing"],
   ["LGPD: bases legais, direitos dos titulares, segurança e encarregado ou canal", "Lei 13.709/2018; Resolução CD/ANPD 2/2022; Guia ANPD de segurança para pequeno porte", "https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-sobre-seguranca-da-informacao-para-agentes-de-tratamento-de-pequeno-porte", "Legislação obrigatória", "Todos"],
-  ["CMA+ comunicado como clube de descontos, não plano de saúde", "ANS: cartilha sobre cartões de desconto; chamamento público nº 4/2026", "https://www.gov.br/ans/pt-br/arquivos/assuntos/consumidor/caminho-do-consumidor/cartilhas-para-o-consumidor/cartoes_de_desconto_e_pre_pago_nao_sao_planos_de_saude.pdf", "Orientação técnica", "CMA+"],
+  ...(!CLUBE ? [] : [["CMA+ comunicado como clube de descontos, não plano de saúde", "ANS: cartilha sobre cartões de desconto; chamamento público nº 4/2026", "https://www.gov.br/ans/pt-br/arquivos/assuntos/consumidor/caminho-do-consumidor/cartilhas-para-o-consumidor/cartoes_de_desconto_e_pre_pago_nao_sao_planos_de_saude.pdf", "Orientação técnica", "CMA+"]]),
   ["Prevenção e combate a incêndio (AVCB/CBMERJ)", "Corpo de Bombeiros do Estado do RJ (a pesquisar)", "", "Legislação obrigatória", "Estrutura"]
 ];
 async function semearMatriz() { for (const [e, f, u, t, s] of MATRIZ_INICIAL) await gravarG("docs", novoIdG("docs"), { tipo: "req", exigencia: e, fonte: f, fonteUrl: u, tipoFonte: t, servicos: s, aplicabilidade: "A verificar", justificativa: "", responsavel: "gestor", evidencias: [], revisaoEm: E.addDias(hoje, 90), validadoPor: "" }, "Matriz inicial: " + e.slice(0, 50)); toast("Matriz criada: todas as linhas ficam 'a verificar' até a conferência."); }
@@ -8089,7 +8116,7 @@ function formProjeto(p) {
     await gravarG("ops", p._id || novoIdG("ops"), { tipo: "projeto", nome: x.pN, objetivoId: x.pO, responsavel: x.pR, inicio: x.pI, fim: x.pF, orcamento: +x.pB || 0, status: x.pS, marcos, desembolsos, riscos, dependencias: x.pDe, raci }, "Projeto " + x.pN, p._id ? p : null);
   });
 }
-const DECISOES_CONHECIDAS = ["Valor e contrato do aluguel", "Regime tributário (com o contador)", "Vínculo da enfermagem", "Contratação do telelaudo de ECG", "Laboratório parceiro", "Maquininha e/ou Asaas", "Dia de pagamento do repasse", "Obra: capital ou despesa reembolsável", "Abertura da conta PJ", "Aporte de cada sócia antes da abertura"];
+const DECISOES_CONHECIDAS = !CLUBE ? ["Taxas da maquininha", "Saldo inicial de cada conta", "Metas do ano"] : ["Valor e contrato do aluguel", "Regime tributário (com o contador)", "Vínculo da enfermagem", "Contratação do telelaudo de ECG", "Laboratório parceiro", "Maquininha e/ou Asaas", "Dia de pagamento do repasse", "Obra: capital ou despesa reembolsável", "Abertura da conta PJ", "Aporte de cada sócia antes da abertura"];
 VIEWS.x_reun = (v) => {
   const rs = gOps("reuniao").sort((a, b) => (b.data || "").localeCompare(a.data || "")), ds = gOps("decisao"), ult = rs[0] ? rs[0].data : "";
   const P = G.pauta({ alertas: alertasAtuais(), acoes: gOps("acao"), decisoes: ds, ultimaReuniao: ult, hojeISO: hoje });
@@ -8135,7 +8162,7 @@ VIEWS.r_exec = (v) => {
     ["Caixa", "Recebimentos no período", C ? brl(C.entradas) : "restrito"], ["Caixa", "Saldo hoje / menor saldo em 90 dias", P ? `${brl(P.saldoInicial)} / ${brl(P.minimo)} em ${fmtD(P.dataMinimo)}` : "restrito"],
     ["Produção", "Atendimentos realizados", int(D.qtdAt)], ["Produção", "Ocupação / utilização (minutos)", `${pct(IA.ocupacao.valor)} / ${pct(IA.utilizacao.valor)}`], ["Produção", "Faltas / cancelamentos", `${pct(IA.faltas.valor)} / ${pct(IA.cancel.valor)}`],
     ["Marketing", "Novos contatos / agendamentos / pacientes novos", I ? `${int(I.novosContatos.valor)} / ${int(I.agendamentos.valor)} / ${int(I.novosPacientes.valor)}` : "não disponível"], ["Marketing", "CAC total", I && I.cacTotal.valor !== null ? brl(I.cacTotal.valor) : "não disponível"],
-    ["CMA+", "Ativos / inadimplentes", `${mb.filter(s => s === "Ativo").length} / ${mb.filter(s => s === "Inadimplente").length}`],
+    ...(CLUBE ? [["CMA+", "Ativos / inadimplentes", `${mb.filter(s => s === "Ativo").length} / ${mb.filter(s => s === "Inadimplente").length}`]] : []),
     ["Qualidade", "Ações no prazo / eficazes", `${pct(ac.noPrazo.valor)} / ${pct(ac.eficazes.valor)}`], ["Qualidade", "Não conformidades abertas", int(gOps("nc").filter(x => x.status !== "Encerrada").length)],
     ["Equipe", "Treinamento em dia / competência validada", `${pct(tr.emDia.valor)} / ${pct(tr.competencia.valor)}`],
     ["Pendências", "Alertas abertos (alta prioridade)", `${al.length} (${al.filter(a => a.prioridade === "Alta").length})`], ["Pendências", "Decisões das sócias pendentes", int(gOps("decisao").filter(d => d.status === "Pendente").length)]];
@@ -8164,7 +8191,7 @@ const REFS = [
   { t: "RDC nº 36/2013 — Ações para a segurança do paciente", a: "Anvisa", u: "https://bvsms.saude.gov.br/bvs/saudelegis/anvisa/2013/rdc0036_25_07_2013.html", tipo: "Legislação obrigatória (com exclusões de escopo)", f: "Notificações de incidentes, análise e aprendizagem", l: "Exclui consultórios individualizados; lista completa de exclusões não confirmada na fonte acessada.", v: "Confirmar com a VISA se o CMA está no escopo (núcleo de segurança e notificação)." },
   { t: "Guia orientativo sobre segurança da informação para agentes de tratamento de pequeno porte", a: "ANPD · publicado em 21/06/2024 (página de 23/01/2025)", u: "https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-sobre-seguranca-da-informacao-para-agentes-de-tratamento-de-pequeno-porte", tipo: "Orientação técnica", f: "Permissões, trilha de auditoria, backup, exportação controlada, retenção", l: "Regime simplificado da Resolução CD/ANPD 2/2022 depende de análise caso a caso para dados de saúde.", v: "Parecer jurídico sobre enquadramento e encarregado." },
   { t: "Resolução CFM nº 2.336/2023 e Manual de Publicidade Médica", a: "Conselho Federal de Medicina", u: "https://publicidademedica.cfm.org.br/", tipo: "Norma ética profissional", f: "Regras do módulo de marketing (sem promessa de resultado, depoimentos, antes e depois)", l: "Data de vigência confirmada só em fonte secundária; vale para médicos.", v: "Regras do CFP, CFFa e Cofen para as demais profissões." },
-  { t: "Cartões de desconto e pré-pago não são planos de saúde; Chamamento público nº 4/2026", a: "ANS", u: "https://www.gov.br/ans/pt-br/assuntos/noticias-1/periodo-eleitoral/ans-prorroga-prazo-de-chamamento-publico-sobre-cartoes-de-desconto-em-saude-e-servicos-correlatos", tipo: "Orientação do regulador", f: "Comunicação do CMA+ como clube de descontos", l: "Regulação em discussão (jul–ago/2026).", v: "Acompanhar o resultado e revisar contrato e materiais do CMA+." },
+  ...(!CLUBE ? [] : [{ t: "Cartões de desconto e pré-pago não são planos de saúde; Chamamento público nº 4/2026", a: "ANS", u: "https://www.gov.br/ans/pt-br/assuntos/noticias-1/periodo-eleitoral/ans-prorroga-prazo-de-chamamento-publico-sobre-cartoes-de-desconto-em-saude-e-servicos-correlatos", tipo: "Orientação do regulador", f: "Comunicação do CMA+ como clube de descontos", l: "Regulação em discussão (jul–ago/2026).", v: "Acompanhar o resultado e revisar contrato e materiais do CMA+." }]),
   { t: "RDC nº 222/2018 — Gerenciamento de resíduos de serviços de saúde", a: "Anvisa", u: "https://bvsms.saude.gov.br/bvs/saudelegis/anvisa/2018/rdc0222_28_03_2018.pdf", tipo: "Legislação obrigatória", f: "Rotina de resíduos e PGRSS na matriz", l: "Prazo de 180 dias do início das atividades para o PGRSS (art. 5).", v: "Grupos de resíduos gerados e exigências municipais/INEA." }
 ];
 VIEWS.r_ref = (v) => {
@@ -8199,7 +8226,7 @@ function testesAceite() {
   const A = G.ALCADA_PADRAO, pf = { g: ["gestor"], s1: ["socia"], s2: ["socia"] }, ap = (por, valor) => ({ tipo: "compra", alvoId: "q", decisao: "aprovado", por, valor, em: "x" });
   ok("Alçadas de compra", G.situacaoAprovacao(req, [ap("g", 100)], pf, A).ok && !G.situacaoAprovacao({ ...req, valorEstimado: 5000 }, [ap("s1", 5000)], pf, A).ok, "acima de 3.000 exige duas sócias");
   const at = E.calcularAtendimento({ tabelas: S.tabelas.length ? S.tabelas : [], data: hoje, servico: ((tabAtual()?.servicos || []).find(s => s.grupo === "Consulta médica" && s.ativo !== false && s.cma > 0) || {}).servico, modalidade: E.MOD.CORT, membro: { status: "Ativo", cortesiaDisponivel: true }, profissional: "x" });
-  if (S.tabelas.length) ok("Cortesia com receita zero e repasse sobre o preço CMA+", at.valorCobrado === 0 && at.repasseFixo > 0, "tabela vigente");
+  if (CLUBE && S.tabelas.length) ok("Cortesia com receita zero e repasse sobre o preço CMA+", at.valorCobrado === 0 && at.repasseFixo > 0, "tabela vigente");
   return out;
 }
 VIEWS.r_testes = (v) => {
@@ -8221,7 +8248,7 @@ VIEWS.g_cfg = (v) => {
     <div class="panel" style="margin-top:12px"><h3>Funções dos usuários</h3><p class="help">Gestor e sócias aprovam compras pela alçada. "Profissional de saúde" é a única função que marca prioridade assistencial na lista de espera. Viewers continuam só com relatórios agregados.</p><div id="cfU"></div>${ed ? '<div class="toolbar" style="margin-top:8px"><input id="cfBusca" placeholder="Nome da pessoa (precisa ter acesso ao painel)" style="max-width:280px"><button type="button" id="cfBuscar">Buscar</button><span id="cfRes"></span></div>' : ""}</div>
     <div class="panel" style="margin-top:12px"><h3>Regras de alerta</h3><div id="cfA"></div></div>
     <div class="panel" style="margin-top:12px"><h3>Integrações e eventos entre módulos (últimos 60)</h3><div id="cfE"></div><p class="help">Cada evento tem chave única: reprocessar não repete cobrança, despesa, entrada de estoque ou bloqueio.</p></div>
-    <div class="panel" style="margin-top:12px"><h3>Retenção por categoria de dado (política proposta)</h3><table><tbody>${[["Agenda (código, horários, status)", "5 anos (gestão e auditoria)"], ["Financeiro (atendimentos, contas, repasses)", "5 anos após o exercício (verificar com o contador)"], ["Contatos de marketing sem atendimento", "24 meses, depois anonimização (Marketing → Configurações)"], ["Notificações e análises", "5 anos"], ["Currículos, contratos e dados de RH", "conforme legislação trabalhista (verificar)"], ["Respostas de clima", "agregadas após 12 meses"], ["Backups baixados", "guardar em local seguro com acesso restrito; excluir versões com mais de 12 meses"]].map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table><p class="help">Prazos a validar com assessoria jurídica e contábil. Prontuário fica no sistema do CMA, fora do painel.</p></div>`);
+    <div class="panel" style="margin-top:12px"><h3>Retenção por categoria de dado (política proposta)</h3><table><tbody>${[["Agenda (código, horários, status)", "5 anos (gestão e auditoria)"], ["Financeiro (atendimentos, contas, repasses)", "5 anos após o exercício (verificar com o contador)"], ["Contatos de marketing sem atendimento", "24 meses, depois anonimização (Marketing → Configurações)"], ["Notificações e análises", "5 anos"], ["Currículos, contratos e dados de RH", "conforme legislação trabalhista (verificar)"], ["Respostas de clima", "agregadas após 12 meses"], ["Backups baixados", "guardar em local seguro com acesso restrito; excluir versões com mais de 12 meses"]].map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table><p class="help">Prazos a validar com assessoria jurídica e contábil. Prontuário fica no sistema da clínica, fora do painel.</p></div>`);
   tabela($("cfU"), [{ k: "u", t: "Usuário", f: x => esc(nomeU(x.u)) }, { k: "f", t: "Funções", f: x => esc((x.funcoes || []).map(f => FUNCOES[f]?.nome || f).join(", ")) }, { k: "p", t: "Profissional (agenda)", f: x => esc(x.prof || "") }], Object.entries(us).map(([u, x]) => ({ u, ...x })), { search: false, empty: "Nenhuma função atribuída: Editores valem como Gestor; Colaboradores ficam com o acesso padrão (o mesmo de antes do CMA 360, mais agenda e qualidade).", onRow: ed ? (x) => formFuncoes(x.u) : null });
   tabela($("cfA"), [{ k: "nome", t: "Regra" }, { k: "pr", t: "Prioridade", f: x => esc((rg[x.k] || {}).prioridade || x.prioridade) }, { k: "at", t: "Ativa", f: x => (rg[x.k] || {}).ativa === false ? "não" : "sim" }, { k: "pz", t: "Prazo (dias)", f: x => (rg[x.k] || {}).prazoDias ?? "padrão" }, { k: "r", t: "Responsável", f: x => esc(respTxt((rg[x.k] || {}).responsavel || x.resp)) }], Object.entries(G.REGRAS).map(([k, r]) => ({ k, ...r })), { search: false, onRow: ed ? (x) => formRegra(x) : null });
   const evs = []; for (const d of GS().ev) for (const [k, e] of Object.entries(d.itens || {})) evs.push({ k, ...e });
@@ -8248,8 +8275,8 @@ function formRegra(r) {
 }
 VIEWS.g_cad = (v) => {
   const ps = GS().cad.filter(p => p.status !== "Mesclado"), cand = G.candidatosDuplicidade(ps.map(p => ({ ...p, documento: S.canEdit ? chaveDe(p._id) : "" }))), ed = soEditor() && !S.gDemo;
-  v.innerHTML = cab("Cadastro único de pessoas", "A mesma pessoa pode ter vários papéis (colaboradora, profissional, membro CMA+, responsável legal, contato de fornecedor) sem cadastro duplicado. Documento identifica com segurança; telefone e e-mail só sugerem, porque podem ser compartilhados. Paciente aparece apenas pelo código do sistema do CMA. Contatos de marketing ficam no CRM, com deduplicação própria.",
-    `<div class="toolbar">${podeEditarG() ? '<button class="pri" type="button" id="cdN">Nova pessoa</button>' : ""}${ed ? '<button type="button" id="cdSync">Sincronizar papéis com CMA+ e equipe</button>' : ""}</div>
+  v.innerHTML = cab("Cadastro único de pessoas", "A mesma pessoa pode ter vários papéis (colaboradora, profissional, " + (CLUBE ? "membro CMA+, " : "") + "responsável legal, contato de fornecedor) sem cadastro duplicado. Documento identifica com segurança; telefone e e-mail só sugerem, porque podem ser compartilhados. Paciente aparece apenas pelo código do sistema da clínica. Contatos de marketing ficam no CRM, com deduplicação própria.",
+    `<div class="toolbar">${podeEditarG() ? '<button class="pri" type="button" id="cdN">Nova pessoa</button>' : ""}${ed ? `<button type="button" id="cdSync">Sincronizar papéis com ${CLUBE ? "CMA+ e " : "a "}equipe</button>` : ""}</div>
     ${cand.length ? `<div class="panel"><h3>Possíveis duplicidades (${cand.length})</h3><div id="cdD"></div></div>` : ""}<div class="panel" style="margin-top:12px" id="cdL"></div>`);
   if (cand.length) tabela($("cdD"), [{ k: "a", t: "Pessoa A", f: x => esc(x.a.nome || x.a.pacienteCodigo) }, { k: "b", t: "Pessoa B", f: x => esc(x.b.nome || x.b.pacienteCodigo) }, { k: "forca", t: "Força" }, { k: "motivo", t: "Motivo", wrap: 1 }, { k: "m", t: "", f: (x) => ed ? `<button type="button" class="sm" data-mg="${x.a._id}|${x.b._id}">Unir B em A</button>` : "" }], cand, { search: false });
   tabela($("cdL"), [{ k: "nome", t: "Nome", f: x => esc(x.nome || "(só código)") }, { k: "pacienteCodigo", t: "Código paciente" }, { k: "papeis", t: "Papéis", f: x => esc((x.papeis || []).map(p => p.papel).join(", ")) }, { k: "d", t: "Documento", f: x => x.temDocumento ? "informado" : "—" }], ps, { empty: "Nenhuma pessoa cadastrada.", onRow: detalhePessoa });
