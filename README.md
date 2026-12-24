@@ -32,8 +32,11 @@ como código). Esses registros chegam só para leitura no painel.
 A mesma conta do sistema da clínica (Vitta Link do Avelar):
 
 - **gestor** → acesso de Editor (todas as áreas);
-- **secretaria** → acesso de Colaborador (atendimentos, contas, CMA+ e marketing);
-- demais papéis → sem acesso.
+- contas listadas em `public.cma360_acessos` → também gestor, só no CMA 360
+  (ver `supabase/20261224_cma360_acessos.sql`);
+- demais papéis → sem acesso (desde 25/11/2026 a secretaria também não entra).
+
+Senha esquecida: redefinir em https://sistema.centromedicoavelar.com ("Esqueci a senha").
 
 Quem decide é o banco (funções `cma360_papel` e `cma360_pode`, regras RLS e o
 gatilho `cma360_docs_trava`), não a página. Se a clínica exige verificação em
