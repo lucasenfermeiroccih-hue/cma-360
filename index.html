@@ -5,141 +5,22 @@
 <script src="cma360-ponte.js"></script>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>CMA 360</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
-<style>
-/* Layout: barra lateral de navegação (vira faixa rolável no celular) + área de trabalho com filtros fixos no topo; resumo antes do detalhe. */
-:root{
-  --bg:#F6F3EC; --surface:#FFFFFF; --surface-2:#F2EBDD; --line:#DCD5C6; --fg:#1E2B2B; --muted:#5E6B68;
-  --brand:#165B5A; --brand-ink:#FFFFFF; --deep:#284B63; --sage:#9CB8A5; --accent:#C77B5B;
-  --good:#2E7D4F; --warn:#9A6411; --bad:#B42318; --good-bg:#E5F2EA; --warn-bg:#FBF0DC; --bad-bg:#FBE7E5;
-  --real:#165B5A; --proj:#284B63; --est:#9A6411;
-  --f-display:"Manrope",system-ui,sans-serif; --f-body:"Source Sans 3",system-ui,sans-serif; --r:10px;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#101716; --surface:#172221; --surface-2:#1E2C2B; --line:#2C3D3B; --fg:#E8EEEC; --muted:#9DB0AB;
-  --brand:#3E9C99; --brand-ink:#08201F; --deep:#8FB3CC; --sage:#7FA08A; --accent:#E09A7C;
-  --good:#5CC48A; --warn:#E3B04B; --bad:#F2877B; --good-bg:#16302A; --warn-bg:#352C17; --bad-bg:#3A1F1C;
-  --real:#3E9C99; --proj:#8FB3CC; --est:#E3B04B; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#101716; --surface:#172221; --surface-2:#1E2C2B; --line:#2C3D3B; --fg:#E8EEEC; --muted:#9DB0AB;
-  --brand:#3E9C99; --brand-ink:#08201F; --deep:#8FB3CC; --sage:#7FA08A; --accent:#E09A7C;
-  --good:#5CC48A; --warn:#E3B04B; --bad:#F2877B; --good-bg:#16302A; --warn-bg:#352C17; --bad-bg:#3A1F1C;
-  --real:#3E9C99; --proj:#8FB3CC; --est:#E3B04B; color-scheme:dark}
-*{box-sizing:border-box} [hidden]{display:none!important}
-body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45}
-.app{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}
-aside.side{background:var(--surface);border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:0;height:100vh;overflow-y:auto}
-.brand{display:flex;align-items:center;gap:10px;padding:0 6px 14px}
-.mono{width:34px;height:34px;border-radius:8px;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font:800 13px var(--f-display);letter-spacing:.04em;flex:none}
-.brand b{font:700 16px/1.1 var(--f-display);display:block}.brand small{color:var(--muted);font-size:12px}
-nav.tabs{display:flex;flex-direction:column;gap:2px}
-nav.tabs button{display:flex;align-items:center;gap:9px;background:none;border:0;text-align:left;padding:8px 10px;border-radius:8px;color:var(--muted);font:600 14px var(--f-body);cursor:pointer;white-space:nowrap}
-nav.tabs button[aria-selected="true"]{background:var(--surface-2);color:var(--fg)} nav.tabs button svg{flex:none} nav.tabs button[aria-selected="true"] svg{color:var(--brand)}
-nav.tabs button .lk{font-size:11px;margin-left:4px;opacity:.7}
-.who{margin-top:16px;padding:10px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
-main{min-width:0;padding-inline:20px;padding-block:0 60px}
-.filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:4;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;padding-block:12px 10px}
-.filters label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);font-weight:600}
-.filters input,.filters select{width:auto;min-width:0;max-width:190px}
-@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)} aside.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px 16px}
- nav.tabs{flex-direction:row;overflow-x:auto} .who{display:none} .filters{position:static;display:grid;grid-template-columns:1fr 1fr} .filters input,.filters select{max-width:none;width:100%} .brand{padding-bottom:8px} main{padding-inline:16px}}
-h1{font:800 22px var(--f-display);margin:18px 0 4px;text-wrap:balance}
-h2{font:700 17px var(--f-display);margin:22px 0 8px;text-wrap:balance}
-h3{font:700 14px var(--f-display);margin:0 0 8px;color:var(--deep)}
-.lead{color:var(--muted);margin:0 0 6px;max-width:75ch}
-.grid{display:grid;gap:12px}.kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
-.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}@media (max-width:980px){.two{grid-template-columns:minmax(0,1fr)}}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;min-width:0}
-.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;min-width:0;display:flex;flex-direction:column;gap:2px}
-.kpi .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 6px;align-items:flex-start}
-.kpi .l{font-size:12.5px;color:var(--muted);font-weight:600}
-.kpi .v{font:700 21px var(--f-display);font-variant-numeric:tabular-nums}
-.kpi .v.na{font-size:15px;color:var(--muted);font-weight:600}
-.kpi .s{font-size:12.5px;color:var(--muted)}
-.kpi button.info{border:0;background:none;color:var(--muted);padding:0 2px;font-size:13px;text-decoration:underline;cursor:pointer}
-.tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:4px;border:1px solid currentColor;white-space:nowrap}
-.tag.real{color:var(--real)}.tag.proj{color:var(--proj)}.tag.est{color:var(--est)}.tag.cx{color:var(--deep)}
-.tbl{overflow-x:auto}
-.tblwrap .tbl{overflow:auto;max-height:72vh}
-.tblwrap thead th{position:sticky;top:0;background:var(--surface);z-index:2;box-shadow:inset 0 -1px 0 var(--line)}
-.topscroll{overflow-x:auto;overflow-y:hidden;height:16px;margin-bottom:2px}.topscroll>div{height:1px}
-td.wrap{min-width:220px;max-width:340px;white-space:normal}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px}
-th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:default}
-th.sortable{cursor:pointer}
-td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-td.n,th.n{text-align:right;white-space:nowrap}
-tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
-tfoot td{font-weight:700;border-top:2px solid var(--line)}
-tr.sub td{color:var(--muted)} tr.tot td{font-weight:700;background:var(--surface-2)}
-.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
-.ok{background:var(--good-bg);color:var(--good)}.wn{background:var(--warn-bg);color:var(--warn)}.bd{background:var(--bad-bg);color:var(--bad)}.nt{background:var(--surface-2);color:var(--muted)}
-input,select,textarea{font:14.5px var(--f-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0;width:100%}
-button,label.btn{font:600 13.5px var(--f-body);cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:6px 11px}
-button.pri{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
-button.sm{padding:2px 8px;font-size:12.5px}
-button:disabled{opacity:.5;cursor:not-allowed}
-label.btn:focus-within{outline:2px solid var(--brand);outline-offset:2px}
-:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.toolbar .sp{flex:1}
-.toolbar input[type=search]{max-width:260px}
-.alert{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:9px 12px;border-radius:8px;font-size:13.5px}
-.alert b{display:block}.alert .val{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-.notice{background:var(--surface-2);border-radius:var(--r);padding:11px 13px;color:var(--muted);font-size:13.5px;margin-top:12px}
-.empty{padding:20px;text-align:center;color:var(--muted)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:8px;font-weight:600;z-index:50;max-width:90vw}
-dialog{border:1px solid var(--line);border-radius:12px;padding:0;background:var(--surface);color:var(--fg);width:min(760px,94vw);max-height:90vh}
-dialog::backdrop{background:rgba(0,0,0,.35)}
-.dlg-h{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
-.dlg-h b{font:700 16px var(--f-display)}
-dialog[open]{display:flex;flex-direction:column}
-.dlg-b{padding:14px 16px;overflow:auto;flex:1 1 auto;min-height:0}
-.dlg-h,.dlg-f{flex:none}
-.dlg-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
-form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end}
-form.f .wide{grid-column:1/-1}
-label.fl{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted);font-weight:600;min-width:0}
-label.ck{flex-direction:row;align-items:center;gap:8px}label.ck input{width:auto}
-.help{font-size:12px;color:var(--muted);font-weight:400}
-.calc{font-size:13px;color:var(--muted);grid-column:1/-1}.calc b{color:var(--fg)}
-.err{color:var(--bad);font-size:13px;grid-column:1/-1}
-dl.meta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;font-size:13.5px;margin:0 0 12px}
-dl.meta dt{color:var(--muted);font-weight:600} dl.meta dd{margin:0}
-code{font-size:12.5px;background:var(--surface-2);padding:1px 4px;border-radius:4px}
-.bar-track{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden;min-width:60px}.bar-fill{height:100%;background:var(--brand)}
-svg text{fill:var(--muted);font:11.5px var(--f-body)}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
-.legend i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:5px}
-.modsw{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--surface-2);border-radius:9px;padding:3px;margin:0 2px 12px}
-.modsw button{border:0;background:none;padding:6px 4px;border-radius:7px;font:600 13px var(--f-body);color:var(--muted);cursor:pointer}
-.modsw button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.demo-banner{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);border-radius:var(--r);padding:8px 12px;margin-top:10px;font-weight:600}
-.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px}
-.col{background:var(--surface-2);border-radius:var(--r);padding:8px;min-height:120px}.col h4{margin:2px 4px 8px;font:700 13px var(--f-display);display:flex;justify-content:space-between}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;cursor:pointer;font-size:13.5px}.card:hover{border-color:var(--brand)}
-.card .m{color:var(--muted);font-size:12px}
-.funil .f-row{display:grid;grid-template-columns:150px 1fr 120px;gap:8px;align-items:center;margin:5px 0;font-size:13.5px}
-.funil .f-bar{height:22px;background:var(--brand);border-radius:5px;min-width:2px;opacity:.85}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal .d{background:var(--surface);border:1px solid var(--line);border-radius:7px;min-height:88px;padding:4px 6px;font-size:12px}
-.cal .d.out{opacity:.45}.cal .d b{display:block;font-size:12px;color:var(--muted)}.cal .it{display:block;background:var(--surface-2);border-radius:5px;padding:2px 5px;margin-top:3px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cal .hd{font-size:12px;font-weight:700;color:var(--muted);text-align:center}
-.timeline{border-left:2px solid var(--line);margin-left:6px;padding-left:12px}.timeline div{margin-bottom:8px;font-size:13.5px}.timeline small{color:var(--muted)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12.5px;background:var(--surface)}
-.ia-out{white-space:pre-wrap;background:var(--surface-2);border-radius:var(--r);padding:12px;font-size:14px;margin-top:8px}
-@media (max-width:900px){.funil .f-row{grid-template-columns:110px 1fr 90px}.cal .d{min-height:60px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-</style>
+<link rel="icon" href="/marca/cma360.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/marca/icone-180.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#165B5A">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500&family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700&display=swap">
+<link rel="stylesheet" href="/estilo.css">
 
-<div class="app">
-  <aside class="side">
-    <div class="brand"><div class="mono" aria-hidden="true">CMA</div><div><b>CMA 360</b><small>Centro Médico Avelar · v3.0</small></div></div>
-    <div class="modsw" role="group" aria-label="Módulo"><button type="button" data-mod="fin" aria-pressed="true">Financeiro</button><button type="button" data-mod="mk" aria-pressed="false">Marketing</button></div>
+<div class="app" id="app">
+  <header class="topo-cel"><button class="bt-ico" id="mAbrir" type="button" aria-label="Abrir menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><img src="/marca/avelar.svg" alt=""><b id="mTitulo">CMA 360</b></header>
+  <div class="fundo-gaveta" id="mFundo"></div>
+  <aside class="side" id="lateral">
+    <div class="brand"><img src="/marca/avelar.svg" alt=""><div><b>CMA 360</b><small>Centro Médico Avelar</small></div><button class="bt-ico" id="mRecolher" type="button" aria-label="Recolher ou abrir o menu" title="Recolher ou abrir o menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg></button></div>
     <nav class="tabs" id="tabs" aria-label="Áreas"></nav>
-    <div class="who" id="who">Carregando permissões…</div>
+    <div class="pe-menu" id="peMenu"><div class="who" id="who">Carregando permissões…</div></div>
   </aside>
   <main>
     <div class="filters" id="filters">
+      <button id="fMais" type="button" aria-expanded="false"><span>Período e filtros</span><span id="fResumo"></span></button>
       <label data-f="de">De<input type="month" id="fDe"></label>
       <label data-f="ate">Até<input type="month" id="fAte"></label>
       <label data-f="prof">Profissional<select id="fProf"><option value="">Todos</option></select></label>
@@ -3451,7 +3332,7 @@ function estavel(v) { if (Array.isArray(v)) return "[" + v.map(estavel).join(","
 const normNome = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 const soDig = (s) => String(s || "").replace(/\D/g, "");
 const chaveDoc = (d) => !d ? "" : String(d).startsWith("H") ? String(d) : soDig(d);           // documento guardado resumido ("H…") ou só dígitos
-const rs = (v) => "R$ " + r2(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rs = (v) => (r2(v) < 0 ? "-" : "") + "R$ " + Math.abs(r2(v)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const br = (iso) => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "";
 const ind = (valor, o) => Object.assign({ valor: valor === undefined ? null : valor }, o);   // indicador com metadados
 
@@ -4355,7 +4236,7 @@ return { FORMATO, VERSAO, ETAPA, FUNIL, canalDe, campanhaDe, validar, planejar, 
 /* ===== Painel Financeiro CMA v2.0 — infraestrutura ===== */
 const $ = (id) => document.getElementById(id);
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const brl = (v) => v === null || v === undefined || Number.isNaN(v) ? "não disponível" : BRL.format(+v);
+const brl = (v) => v === null || v === undefined || Number.isNaN(v) ? "não disponível" : BRL.format(Math.abs(+v) < 0.005 ? 0 : +v);
 const pct = (v) => v === null || v === undefined || !isFinite(v) ? "não calculável" : (v * 100).toFixed(1).replace(".", ",") + "%";
 const int = (v) => (+v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -4392,7 +4273,7 @@ function checarFechamento(datas) {
 
 /* ---------- gravação com trilha de auditoria ---------- */
 async function audit(acao, col, id, resumo, antes, depois) {
-  if (!S.db || !S.uid) return;
+  if (!S.db || !S.uid || S.gDemo) return;
   const eid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const ref = S.db.doc(`auditoria/${S.uid}`).collection("dias").doc(hoje);
   const entrada = { em: new Date().toISOString(), acao, col, id, resumo: String(resumo || "").slice(0, 300), antes: antes ?? null, depois: depois ?? null };
@@ -4400,12 +4281,14 @@ async function audit(acao, col, id, resumo, antes, depois) {
   catch (e) { try { await ref.set({ usuario: S.uid, dia: hoje, entradas: { [eid]: entrada } }); } catch (e2) { console.warn("auditoria", e2); } }
 }
 function erroMsg(e) {
+  if (e?.code === "demo") return "Modo demonstração: nada foi gravado.";
   if (e?.code === "invalid_argument") return "Sem permissão para esta alteração ou dado inválido.";
   if (e?.code === "quota_exceeded") return "O banco atingiu o limite de documentos. Arquive meses fechados antes de continuar.";
   if (e?.code === "resource_exhausted") return "Muitas gravações seguidas. Aguarde alguns segundos.";
   return "Não foi possível salvar. Verifique a conexão e tente de novo.";
 }
 async function gravar(col, id, dados, resumo, antes) {
+  if (S.gDemo || S.mkDemo) throw Object.assign(new Error("Modo demonstração"), { code: "demo" });
   const ref = S.db.doc(`${col}/${id}`);
   const agora = new Date().toISOString();
   const doc = Object.assign({}, dados, { atualizadoEm: agora, atualizadoPor: S.uid || "" });
@@ -4455,7 +4338,7 @@ function tabela(el, cols, rows, opt = {}) {
     let r = rows;
     if (st.q) { const q = st.q.toLowerCase(); r = r.filter(x => cols.some(c => String(c.f ? c.f(x, true) : x[c.k] ?? "").toLowerCase().includes(q))); }
     if (st.sort) { const c = cols.find(c => c.k === st.sort); r = [...r].sort((a, b) => { const va = c.s ? c.s(a) : a[c.k], vb = c.s ? c.s(b) : b[c.k]; return (va > vb ? 1 : va < vb ? -1 : 0) * st.dir; }); }
-    const body = r.length ? r.map((x, i) => `<tr${opt.onRow ? ` class="click" data-i="${rows.indexOf(x)}" tabindex="0"` : ""}${x._cls ? ` class="${x._cls}"` : ""}>${cols.map(c => `<td${c.n ? ' class="n"' : c.wrap ? ' class="wrap"' : ""}>${c.f ? c.f(x) : esc(x[c.k])}</td>`).join("")}</tr>`).join("")
+    const body = r.length ? r.map((x, i) => `<tr class="${opt.onRow ? "click " : ""}${x._cls || ""}"${opt.onRow ? ` data-i="${rows.indexOf(x)}" tabindex="0"` : ""}>${cols.map(c => `<td${c.n ? ' class="n"' : c.wrap ? ' class="wrap"' : ""}>${c.f ? c.f(x) : esc(x[c.k])}</td>`).join("")}</tr>`).join("")
       : `<tr><td colspan="${cols.length}"><div class="empty">${opt.empty || "Nenhum registro no filtro atual."}</div></td></tr>`;
     const foot = opt.foot ? `<tfoot><tr>${opt.foot(r).map((v, i) => `<td${cols[i]?.n ? ' class="n"' : ""}>${v}</td>`).join("")}</tr></tfoot>` : "";
     el.querySelector("tbody").innerHTML = body;
@@ -4465,24 +4348,29 @@ function tabela(el, cols, rows, opt = {}) {
   el.classList.add("tblwrap");
   el.innerHTML = `${opt.search !== false ? `<div class="toolbar"><input type="search" placeholder="Pesquisar" aria-label="Pesquisar na tabela"><span class="help cnt"></span><span class="sp"></span>${opt.tools || ""}</div>` : ""}<div class="topscroll" aria-hidden="true"><div></div></div><div class="tbl"><table><thead><tr>${cols.map(c => `<th class="${c.n ? "n " : ""}sortable" data-k="${c.k}" scope="col">${esc(c.t)}</th>`).join("")}</tr></thead><tbody></tbody></table></div>`;
   const s = el.querySelector("input[type=search]"); if (s) s.addEventListener("input", () => { st.q = s.value; draw(); });
-  el.querySelectorAll("th.sortable").forEach(th => th.onclick = () => { st.dir = st.sort === th.dataset.k ? -st.dir : 1; st.sort = th.dataset.k; draw(); });
+  el.querySelectorAll("th.sortable").forEach(th => th.onclick = () => { st.dir = st.sort === th.dataset.k ? -st.dir : 1; st.sort = th.dataset.k; el.querySelectorAll("th.sortable").forEach(o => o.removeAttribute("aria-sort")); th.setAttribute("aria-sort", st.dir > 0 ? "ascending" : "descending"); draw(); });
   const ts = el.querySelector(".topscroll"), tb = el.querySelector(".tbl"), tbl = el.querySelector("table");
   const ajusta = () => { ts.firstChild.style.width = tbl.scrollWidth + "px"; ts.hidden = tbl.scrollWidth <= tb.clientWidth + 1; };
   let sync = false;
   ts.addEventListener("scroll", () => { if (sync) { sync = false; return; } sync = true; tb.scrollLeft = ts.scrollLeft; });
   tb.addEventListener("scroll", () => { if (sync) { sync = false; return; } sync = true; ts.scrollLeft = tb.scrollLeft; });
   requestAnimationFrame(ajusta); if (window.ResizeObserver) new ResizeObserver(ajusta).observe(tb);
+  if (opt.onRow) el.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("tr.click")) { e.preventDefault(); opt.onRow(rows[+e.target.dataset.i]); } });
   if (opt.onRow) el.addEventListener("click", e => { if (e.target.closest("button")) return; const tr = e.target.closest("tr.click"); if (tr) opt.onRow(rows[+tr.dataset.i]); });
   draw();
   return { draw };
 }
 /* indicador: {l, v, fmt, tag:'real'|'proj'|'est'|'cx', s, formula, fonte, periodo, drill:()=>({cols,rows}), cor} */
+window.addEventListener("unhandledrejection", e => { const c = e.reason && e.reason.code; if (c) { toast(erroMsg(e.reason)); e.preventDefault(); } });
 const KPIS = [];
+/* ícone do indicador pelo assunto; sem assunto conhecido, o da própria tela */
+const ICONE_KPI = [[/alerta|atras|vencid|falta|cancel|inadimpl|n[ãa]o conform|reclama|incidente/i, "c_alertas"], [/agend|vaga/i, "o_agenda"], [/tempo|espera|1ª resposta/i, "o_espera"], [/pagar|despesa|custo|CAC|CPL|investimento/i, "pagar"], [/receb|entrada/i, "receber"], [/saldo|caixa|conta/i, "caixa"], [/cma\+|mensalidade|ades/i, "cma"], [/atendimento|consulta|cl[íi]nica/i, "atend"], [/contato|titular|paciente|equipe|pessoa/i, "p_equipe"], [/meta|convers|utiliza|ocupa/i, "mk_plan"], [/faturamento|receita|resultado|margem|lucro/i, "resultado"]];
+const iconeKpi = (k) => (ICONE_KPI.find(([r]) => r.test(k.l)) || [0, S.tab])[1];
 function kpi(k) {
   const i = KPIS.push(k) - 1;
   const val = k.v === null || k.v === undefined ? `<div class="v na">${k.vazio || "não disponível"}</div>` : `<div class="v"${k.cor ? ` style="color:var(--${k.cor})"` : ""}>${k.fmt ? k.fmt(k.v) : esc(k.v)}</div>`;
   const tg = { real: "Realizado", proj: "Projetado", est: "Estimado", cx: "Caixa", comp: "Competência" }[k.tag] || "";
-  return `<div class="kpi"><div class="top"><span class="l">${esc(k.l)}</span>${tg ? `<span class="tag ${k.tag === "comp" ? "real" : k.tag}">${tg}</span>` : ""}</div>${val}${k.s ? `<div class="s">${k.s}</div>` : ""}<div><button class="info" type="button" data-kpi="${i}">Como é calculado${k.drill ? " · registros" : ""}</button></div></div>`;
+  return `<div class="kpi"><div class="top"><span class="cubo">${ico(iconeKpi(k))}</span><span class="l">${esc(k.l)}</span></div>${val}${k.s ? `<div class="s">${k.s}</div>` : ""}<div class="pe"><button class="info" type="button" data-kpi="${i}">Como é calculado</button>${tg ? `<span class="tag ${k.tag === "comp" ? "real" : k.tag}">${tg}</span>` : ""}</div></div>`;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button[data-kpi]"); if (!b) return;
@@ -4551,16 +4439,8 @@ const ICON = {
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
 const ico = (k) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ""}</svg>`;
-function montarNav() {
-  if (typeof gMontarNav === "function") return gMontarNav();
-  const mk = S.tab.startsWith("mk_"), lista = mk ? MK_AREAS.filter(([k]) => mkPodeVer(k)) : AREAS.filter(([k]) => podeVer(k));
-  document.querySelectorAll(".modsw button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.mod === "mk") === mk)));
-  $("tabs").innerHTML = lista.map(([k, t]) => `<button type="button" data-t="${k}" aria-selected="${S.tab === k}" title="${t}">${ico(k)}<span>${t}</span></button>`).join("");
-}
-document.querySelector(".modsw").addEventListener("click", e => { const b = e.target.closest("button[data-mod]"); if (!b) return; const ult = (k) => { try { return localStorage.getItem(k); } catch (x) { return null; } };
-  S.tab = b.dataset.mod === "mk" ? (ult("cma-mk-tab") || "mk_geral") : (ult("cma-fin-tab") || "geral"); if (b.dataset.mod === "mk" && !MK_AREAS.some(a => a[0] === S.tab)) S.tab = "mk_geral";
-  try { localStorage.setItem("cma-fin2-tab", S.tab); } catch (x) {} montarNav(); render(); });
-$("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (!b) return; S.tab = b.dataset.t; try { localStorage.setItem("cma-fin2-tab", S.tab); localStorage.setItem(S.tab.startsWith("mk_") ? "cma-mk-tab" : "cma-fin-tab", S.tab); } catch (x) {} montarNav(); render(); window.scrollTo(0, 0); });
+function montarNav() { return gMontarNav(); }
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (!b) return; irPara(b.dataset.t); });
 let renderPend = false;
 function render() {
   if (renderPend) return; renderPend = true;
@@ -4573,8 +4453,9 @@ function render() {
     const ativos = (FILTROS[S.tab] ?? "de ate").split(" ").filter(Boolean);
     document.querySelectorAll("#filters [data-f]").forEach(el => el.hidden = !ativos.includes(el.dataset.f));
     $("filters").hidden = !ativos.length;
+    $("fResumo").textContent = [ativos.includes("de") || ativos.includes("ate") ? periodoTxt(ativos.includes("de") ? periodo() : { de: S.filtros.ate, ate: S.filtros.ate }) : "", S.filtros.prof, S.filtros.grupo, S.filtros.mod].filter(Boolean).join(" · ");
     const fn = VIEWS[S.tab]; const v = $("view");
-    try { v.innerHTML = ""; fn(v); } catch (e) { console.error(e); v.innerHTML = `<div class="notice">Esta área não pôde ser exibida por um erro de cálculo. Os dados não foram alterados. Detalhe técnico: ${esc(e.message)}</div>`; }
+    try { v.innerHTML = ""; fn(v); const h = v.querySelector("h1"); if (h) { h.insertAdjacentHTML("afterbegin", `<span class="cubo">${ico(S.tab)}</span>`); v.style.setProperty("--cubo", `var(--${COR_GRUPO[grupoDe(S.tab).k] || "brand"})`); } if (S.gDemo && !v.querySelector(".demo-banner")) v.insertAdjacentHTML("afterbegin", bannerG()); } catch (e) { console.error(e); v.innerHTML = `<div class="notice">Esta área não pôde ser exibida por um erro de cálculo. Os dados não foram alterados. Detalhe técnico: ${esc(e.message)}</div>`; }
   });
 }
 const VIEWS = {};
@@ -4781,7 +4662,7 @@ function formCancelar(a) {
 const num = (v) => (+v || 0).toFixed(2).replace(".", ",");
 let DL = null;
 function csv(rows) { return rows.map(r => r.map(v => { const s = String(v ?? ""); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\n"); }
-async function baixarCSV(nome, rows) { if (!DL) { toast("Download indisponível nesta visualização."); return; } try { await DL.save({ filename: nome, data: "﻿" + csv(rows) }); } catch (e) { if (e?.code !== "declined") toast("O download não foi concluído."); } }
+async function baixarCSV(nome, rows) { if (!DL) { toast("Download indisponível neste navegador."); return; } try { await DL.save({ filename: nome, data: "﻿" + csv(rows) }); } catch (e) { if (e?.code !== "declined") toast("O download não foi concluído."); } }
 
 /* ---------- CONTAS A RECEBER ---------- */
 VIEWS.receber = (v) => {
@@ -5025,7 +4906,7 @@ function formMembro() {
 }
 function detalheMembro(m) {
   const st = stMembro(m), ms = E.mensalidadesDoMembro(S, m._id);
-  abrir(`${m.contrato} · ${m.titular}`, `${m.origem === "sistema" ? '<div class="notice">Contrato importado do sistema do CMA. Alterações e cancelamento são feitos no sistema.</div>' : ""}<dl class="meta"><dt>Plano</dt><dd>${esc(m.plano)} · ${brl(m.valorMensal)}/mês · tabela ${fmtD(m.tabelaVigencia)}</dd><dt>Pessoas</dt><dd>${esc([m.titular, ...(m.dependentes || []).map(d => d.nome)].join(", "))}</dd><dt>Situação</dt><dd>${esc(st.status)} · ${st.seguidas} pagas seguidas · ${st.vencidas} vencida(s)</dd><dt>Cortesia</dt><dd>${st.cortesiaDisponivel ? "Disponível (use em até 90 dias)" : `Indisponível · ciclos completos ${st.ciclos}, usadas ${st.cortesiasUsadas}`}</dd></dl><h3>Mensalidades</h3><div class="tbl"><table><thead><tr><th>Competência</th><th>Vencimento</th><th class="n">Valor</th><th class="n">Pago</th><th>Situação</th></tr></thead><tbody>${ms.map(t => `<tr><td>${mesNome(E.mesDe(t.competencia))}</td><td>${fmtD(t.vencimento)}</td><td class="n">${brl(t.valor)}</td><td class="n">${brl(E.tituloPago(t))}</td><td>${pillSit(E.tituloSituacao(t, hoje))}</td></tr>`).join("") || '<tr><td colspan="5"><div class="empty">Nenhuma mensalidade gerada.</div></td></tr>'}</tbody></table></div>`,
+  abrir(`${m.contrato} · ${m.titular}`, `${m.origem === "sistema" ? '<div class="notice">Contrato importado do sistema do CMA. Alterações e cancelamento são feitos no sistema.</div>' : ""}<dl class="meta"><dt>Plano</dt><dd>${esc(m.plano)} · ${brl(m.valorMensal)}/mês · tabela ${fmtD(m.tabelaVigencia)}</dd><dt>Pessoas</dt><dd>${esc([m.titular, ...(m.dependentes || []).map(d => d.nome)].join(", "))}</dd><dt>Situação</dt><dd>${esc(st.status)} · ${st.seguidas} pagas seguidas · ${st.vencidas} vencida(s)</dd><dt>Cortesia</dt><dd>${st.cortesiaDisponivel ? "Disponível (use em até 90 dias)" : st.status === "Cancelado" ? "Indisponível · contrato cancelado" : `Indisponível · ciclos completos ${st.ciclos}, usadas ${st.cortesiasUsadas}`}</dd></dl><h3>Mensalidades</h3><div class="tbl"><table><thead><tr><th>Competência</th><th>Vencimento</th><th class="n">Valor</th><th class="n">Pago</th><th>Situação</th></tr></thead><tbody>${ms.map(t => `<tr><td>${mesNome(E.mesDe(t.competencia))}</td><td>${fmtD(t.vencimento)}</td><td class="n">${brl(t.valor)}</td><td class="n">${brl(E.tituloPago(t))}</td><td>${pillSit(E.tituloSituacao(t, hoje))}</td></tr>`).join("") || '<tr><td colspan="5"><div class="empty">Nenhuma mensalidade gerada.</div></td></tr>'}</tbody></table></div>`,
     [...(m.status !== "Cancelado" && m.origem !== "sistema" ? [{ t: "Cancelar contrato", f: () => abrirForm("Cancelar contrato", [{ id: "cD", label: "Data", type: "date", value: hoje, required: true }, { id: "cM", label: "Motivo", required: true, wide: true }], "Cancelar", async (x) => { await gravar("membros", m._id, { status: "Cancelado", cancelamento: { data: x.cD, motivo: x.cM, por: S.uid } }, `Cancelamento ${m.contrato}: ${x.cM}`, m); toast("Contrato cancelado"); }) }] : []), { t: "Fechar", f: () => dlg.close() }]);
 }
 
@@ -5383,15 +5264,15 @@ async function iniciar() {
   initFiltros(); try { const t = localStorage.getItem("cma-fin2-tab"); if (t && todasAreas().some(a => a[0] === t)) S.tab = t; else S.tab = "c_hoje"; } catch (e) { S.tab = "c_hoje"; }
   montarTopo(); montarNav();
   const db = await window.claude?.use?.("db");
-  if (!db) { setStatus("Os dados não estão disponíveis nesta visualização. É preciso acesso de Colaborador ou Editor ao painel."); return; }
+  if (!db) { setStatus("Não foi possível abrir os dados da clínica. Recarregue a página ou entre de novo."); return; }
   S.db = db;
-  try { const user = await window.claude.use("user"); if (user) { S.uid = await user.id(); S.canEdit = await user.canEdit(); S.canWrite = await user.can("data.write"); } } catch (e) {}
+  try { const user = await window.claude.use("user"); if (user) { S.uid = await user.id(); S.canEdit = await user.canEdit(); S.canWrite = await user.can("data.write"); try { S.nome = (await user.profiles([S.uid]))[S.uid]?.name || ""; } catch (e) {} } } catch (e) {}
   try { DL = await window.claude.use("downloads"); } catch (e) { DL = null; }
-  $("who").innerHTML = S.canEdit ? "Acesso de <b>Editor</b>: todas as áreas." : S.canWrite === false ? "Acesso de leitura." : "Acesso de <b>Colaborador</b>: atendimentos, contas e CMA+. Caixa, repasses, resultado, projeções, investimentos e sócias são restritos a editores.";
+  $("who").innerHTML = S.canEdit ? `<b id="whoNome">${esc(S.nome || "Gestão")}</b>Acesso completo` : S.canWrite === false ? "Acesso de leitura." : "Acesso de <b>Colaborador</b>: atendimentos, contas e CMA+. Caixa, repasses, resultado, projeções, investimentos e sócias são restritos a editores.";
   montarNav();
-  const onErr = (e) => { if (e?.code === "revoked") setStatus("O acesso a estes dados foi encerrado nesta visualização."); };
+  const onErr = (e) => { console.error("leitura", e); if (e?.code !== "revoked") { setStatus("Não foi possível carregar parte dos dados. Verifique a internet e recarregue a página."); return; } if (e?.code === "revoked") setStatus("Seu acesso a estes dados foi encerrado. Entre de novo."); };
   const marca = (k) => { S.atualizado[k] = new Date().toISOString(); };
-  db.collection("tabelas").onSnapshot(s => { S.tabelas = lista(s).sort((a, b) => a.vigencia.localeCompare(b.vigencia)); marca("tabelas"); if (!S.tabelas.length) setStatus("A tabela de preços versionada ainda não foi carregada. Peça ao Claude para concluir a migração v2.0."); else setStatus(""); render(); }, onErr);
+  db.collection("tabelas").onSnapshot(s => { S.tabelas = lista(s).sort((a, b) => a.vigencia.localeCompare(b.vigencia)); marca("tabelas"); if (!S.tabelas.length) setStatus("A tabela de preços versionada ainda não foi carregada. Cadastre em Financeiro → Tabela de Repasse."); else setStatus(""); render(); }, onErr);
   db.doc("config/politicas").onSnapshot(s => { S.politicas = s.exists ? s.data() : null; if (!S.politicas) setStatus("Políticas financeiras não carregadas."); render(); }, onErr);
   db.doc("config/metas").onSnapshot(s => { S.metas = s.exists ? (s.data().meses || {}) : {}; render(); }, onErr);
   db.doc("planejamento/projecao").onSnapshot(s => { S.projecao = s.exists ? { ...s.data(), _id: "projecao" } : null; render(); }, onErr);
@@ -5544,7 +5425,6 @@ VIEWS.mk_geral = (v) => {
     ...camps.filter(x => x.a.decisao.startsWith("Interromper")).map(x => ["bd", `Revisar a campanha ${x.c.nome}: ${x.a.motivos[0]}`, "Campanhas"]),
     ...camps.filter(x => x.a.decisao === "Ajustar").map(x => ["wn", `Ajustar a campanha ${x.c.nome}: ${x.a.motivos[0]}`, "Campanhas"]),
     ...Q.filter(a => a.nivel === "bd").map(a => ["bd", `${a.titulo} (${a.n})`, a.acao]),
-    ...(!S.mkDemo && docsBanco() > 15000 ? [["wn", `Banco do painel com ${int(docsBanco())} de 25.000 documentos`, "Configurações e Integrações → Capacidade"]] : []),
   ].slice(0, 8);
   v.innerHTML = `<h1>Marketing e Relacionamento</h1><p class="lead">Resultados de ${esc(per)}. Números de campanha e receita mostram <b>associação</b> entre a origem do contato e o resultado, não prova de que a campanha causou o resultado. Valores indisponíveis aparecem como tal, nunca como zero.</p>${bannerMk()}
   <h2>Ações prioritárias</h2><div class="panel">${acoes.length ? acoes.map(([c, t, d]) => alerta(c, t, "", "", d)).join("") : '<div class="empty">Nenhuma pendência crítica no momento.</div>'}</div>
@@ -5688,7 +5568,7 @@ let qrLib = null;
 function carregarQR() { if (qrLib) return qrLib; qrLib = new Promise(res => { if (window.qrcode) return res(window.qrcode); const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"; s.onload = () => res(window.qrcode || null); s.onerror = () => res(null); document.head.appendChild(s); }); return qrLib; }
 async function qrPara(el, texto, nome) {
   if (!el) return; if (!texto) { el.textContent = "Defina a página de destino ou o WhatsApp da clínica para gerar o QR code."; return; }
-  const q = await carregarQR(); if (!q) { el.textContent = "Não foi possível carregar o gerador de QR code nesta visualização. Use o link acima em um gerador confiável."; return; }
+  const q = await carregarQR(); if (!q) { el.textContent = "Não foi possível carregar o gerador de QR code neste navegador. Use o link acima em um gerador confiável."; return; }
   const qr = q(0, "M"); qr.addData(texto); qr.make(); const svg = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
   el.innerHTML = `<div style="max-width:180px;background:#fff;padding:6px;border-radius:8px">${svg}</div><button class="sm" type="button" id="qrBx">Baixar SVG</button>`;
   $("qrBx").onclick = async () => { if (!DL) { toast("Download indisponível."); return; } try { await DL.save({ filename: nome + ".svg", data: svg }); } catch (e) {} };
@@ -6359,7 +6239,7 @@ VIEWS.mk_relat = (v) => {
   <div class="toolbar" style="margin-top:12px"><button id="rlCsv" type="button">Baixar indicadores (CSV)</button>${S.canEdit ? '<button id="rlAg" type="button">Publicar agregado do mês para consulta</button>' : ""}</div><div class="panel" id="rlInd"></div>
   <div class="grid two" style="margin-top:12px"><div class="panel"><h3>Por campanha</h3><div id="rlCamp"></div></div><div class="panel"><h3>Motivos de perda</h3><div id="rlPerda"></div></div></div>
   <div class="panel" style="margin-top:12px"><h3>Assistente de análise (IA)</h3><p class="help">Recebe só números agregados do período (sem nomes ou telefones). Pode errar: confira com os indicadores acima. Não publica, não envia e não muda orçamento.</p>
-    ${S.sample ? `<div class="toolbar">${[["resumo", "Resumir desempenho"], ["gargalos", "Identificar gargalos"], ["experimentos", "Propor experimentos"], ["acoes", "Sugerir ações"]].map(([k, t]) => `<button type="button" data-ia="${k}">${t}</button>`).join("")}</div><label class="fl wide">Ou pergunte<textarea id="iaQ" rows="2" placeholder="Ex.: por que o custo por agendamento subiu?"></textarea></label><button class="pri" id="iaGo" type="button">Perguntar</button><div class="ia-out" id="iaOut" hidden></div>` : '<div class="notice">Assistente indisponível nesta visualização.</div>'}</div>`;
+    ${S.sample ? `<div class="toolbar">${[["resumo", "Resumir desempenho"], ["gargalos", "Identificar gargalos"], ["experimentos", "Propor experimentos"], ["acoes", "Sugerir ações"]].map(([k, t]) => `<button type="button" data-ia="${k}">${t}</button>`).join("")}</div><label class="fl wide">Ou pergunte<textarea id="iaQ" rows="2" placeholder="Ex.: por que o custo por agendamento subiu?"></textarea></label><button class="pri" id="iaGo" type="button">Perguntar</button><div class="ia-out" id="iaOut" hidden></div>` : '<div class="notice">Assistente indisponível neste navegador.</div>'}</div>`;
   tabela($("rlInd"), [{ k: "nome", t: "Indicador" }, { k: "valor", t: "Valor", n: 1, f: x => x.valor === null ? `<span class="help">${esc(x.motivo || "não disponível")}</span>` : typeof x.valor === "number" ? (/receita|investimento|cpl|custo|cac/i.test(x.k) ? brl(x.valor) : x.k === "semOrigem" ? pct(x.valor) : x.k === "roas" ? x.valor.toFixed(2) + "×" : x.k === "tempoResposta" ? minTxt(x.valor) : nN(x.valor)) : esc(x.valor) },
     { k: "nat", t: "Natureza", f: x => /cpl|custo|cac|roas|receita/i.test(x.k) ? '<span class="pill wn">estimativa / atribuição</span>' : '<span class="pill ok">observado</span>' }, { k: "formula", t: "Fórmula", f: x => `<span class="wrap">${esc(x.formula)}</span>` }, { k: "fonte", t: "Fonte", f: x => `<span class="wrap">${esc(x.fonte)}</span>` }], linhasInd, { search: false });
   tabela($("rlCamp"), [{ k: "n", t: "Campanha", f: x => esc(campDe(x.chave)?.nome || "Sem campanha") }, { k: "contatos", t: "Contatos", n: 1, f: x => int(x.contatos) }, { k: "agendamentos", t: "Agend.", n: 1, f: x => int(x.agendamentos) }, { k: "realizados", t: "Realiz.", n: 1, f: x => int(x.realizados) }, { k: "receitaRecebida", t: "Receita recebida", n: 1, f: x => brl(x.receitaRecebida) }], MK.porOrigem(M, Fs, p, "campanha"), { search: false, empty: "Sem dados." });
@@ -6388,14 +6268,14 @@ function relatorioAgregado(v) {
 VIEWS.mk_cfg = (v) => {
   const C = S.mk.config || {}, cf = cfgMk(), ed = S.canEdit && !S.mkDemo;
   const INT = [["Financeiro (atendimentos, títulos, recebimentos)", "Ativa", "Mesmo banco do painel: leitura direta, sem cópia.", "—"], ["CMA+ (contratos e mensalidades)", "Ativa", "Mesmo banco do painel.", "—"],
-    ["Agenda", "Não existe", "Agendamentos são registrados no CRM até a agenda ser contratada.", "Definir agenda e prontuário; integrar por API ou pacote"],
-    ["Formulário público e webhooks", "Pendente", "Função formulario-publico no pacote Supabase; envios chegam ao painel por arquivo.", "Instalar o Supabase (plano Pro ≈ US$ 25/mês)"],
+    ["Agenda", "Ativa", "Agenda do sistema da clínica, copiada a cada 15 minutos.", "—"], ["CRM e conversas", "Ativa", "Contatos e cartões do sistema da clínica, a cada 15 minutos. Das conversas vem só a contagem.", "—"],
+    ["Formulário público e webhooks", "Pendente", "Envios chegam ao painel por arquivo.", "Ligar o formulário do site ao CRM do sistema da clínica"],
     ["WhatsApp", "Manual", "App WhatsApp Business; o sistema prepara e registra.", "API oficial: verificação da empresa, número dedicado, cobrança por mensagem de modelo (marketing sempre; utilidade fora da janela de 24 h)"],
     ["Meta Ads / Google Ads", "Arquivo", "Importação de relatório CSV.", "API: app/token aprovados; sem envio de dados de saúde"], ["Perfil da Empresa no Google", "Manual", "Avaliações registradas à mão.", "API com aprovação do Google"],
     ["E-mail e SMS", "Não configurados", "Links mailto e tel.", "Provedor com descadastro automático"], ["Assistente de IA", S.sample ? "Ativo" : "Indisponível", "Recebe só agregados.", "—"]];
   v.innerHTML = `<h1>Configurações e Integrações</h1><p class="lead">Regras do módulo de marketing. As regras de comunicação e privacidade valem para todas as telas.</p>${bannerMk()}
   <div class="panel" style="margin-top:12px"><h3>Integrações</h3><div id="cgInt"></div></div>
-  <div class="panel" style="margin-top:12px"><h3>Equipe e perfis</h3><p class="help">O banco garante três níveis do compartilhamento do painel: Visualizador (só relatórios agregados), Colaborador (operação) e Editor (gestão, orçamento, aprovações, automações). Os perfis abaixo organizam o que cada Colaborador vê na tela; não substituem a regra do banco.</p>
+  <div class="panel" style="margin-top:12px"><h3>Equipe e perfis</h3><p class="help">Quem entra no CMA 360 é definido no banco: gestores do sistema da clínica e pessoas liberadas uma a uma. Os perfis abaixo só organizam o que cada pessoa vê na tela.</p>
     ${ed ? '<div class="toolbar"><input id="cgBusca" placeholder="Buscar pessoa com acesso ao painel" style="max-width:260px"><button id="cgBuscar" type="button">Buscar</button></div><div id="cgRes"></div>' : ""}<div id="cgPerf"></div></div>
   <form class="f panel" style="margin-top:12px" id="cgForm" onsubmit="return false"><h3 class="wide">Clínica</h3>
     <label class="fl">WhatsApp da clínica (com DDD)<input id="cgWa" value="${esc(C.whatsappClinica || "")}"${ed ? "" : " disabled"}></label><label class="fl">Telefone exibido<input id="cgTel" value="${esc(C.telefoneClinica || "")}"${ed ? "" : " disabled"}></label>
@@ -6411,7 +6291,7 @@ VIEWS.mk_cfg = (v) => {
     <h3 class="wide">Capacidade para divulgação (estimativa até integrar a agenda)</h3><label class="fl wide">Uma linha por serviço: serviço;profissional;vagas por semana<textarea id="cgCap" rows="5"${ed ? "" : " disabled"}>${esc((C.capacidade || []).map(c => `${c.servico};${c.profissional || ""};${c.vagasSemana}`).join("\n"))}</textarea></label>
     ${ed ? '<div class="wide"><button class="pri" id="cgSalvar" type="button">Salvar configurações</button></div>' : ""}</form>
   <div class="panel" style="margin-top:12px"><h3>Retenção</h3><div id="cgRetL"></div></div>
-  <div class="panel" style="margin-top:12px"><h3>Capacidade do banco do painel</h3><p>${docsBanco().toLocaleString("pt-BR")} de 25.000 documentos (${pct(docsBanco() / 25000)}). Cada contato, oportunidade, interação, tarefa e execução de automação é um documento. Acima de 60%, planeje mover o CRM para o Supabase ou anonimizar contatos antigos.</p></div>
+  <div class="panel" style="margin-top:12px"><h3>Capacidade do banco do painel</h3><p>${docsBanco().toLocaleString("pt-BR")} registros guardados no banco da clínica (Supabase).</p></div>
   <div class="panel" style="margin-top:12px"><h3>Modo demonstração</h3><p>Carrega dados <b>fictícios</b> só nesta tela, para treino e apresentação. Nada é gravado e os dados reais não são afetados.</p><button id="cgDemo" type="button">${S.mkDemo ? "Desligar demonstração" : "Ligar demonstração"}</button></div>`;
   $("cgMod").value = cf.atribuicao.modelo;
   tabela($("cgInt"), [{ k: "0", t: "Integração", f: x => esc(x[0]) }, { k: "1", t: "Situação", f: x => `<span class="pill ${x[1] === "Ativa" || x[1] === "Ativo" ? "ok" : x[1] === "Não existe" || x[1] === "Indisponível" ? "bd" : "wn"}">${esc(x[1])}</span>` }, { k: "2", t: "Como funciona hoje", f: x => `<span class="wrap">${esc(x[2])}</span>` }, { k: "3", t: "Para evoluir", f: x => `<span class="wrap">${esc(x[3])}</span>` }], INT, { search: false });
@@ -6443,9 +6323,27 @@ function docsBanco() { const fin = ["atendimentos", "titulos", "membros", "movim
 const AVISO_PADRAO = "O Centro Médico Avelar usa seu nome e telefone para responder ao seu pedido e organizar o agendamento. Mensagens com novidades e ofertas só são enviadas se você autorizar, e você pode pedir para parar a qualquer momento respondendo \"SAIR\". Não envie informações de saúde por este canal. Saiba mais e exerça seus direitos (acesso, correção, eliminação) pelo telefone da clínica.";
 function formPerfil(uid) {
   const atual = S.mk.perfis.find(p => p._id === uid);
-  abrirForm(`Perfil de ${nomeU(uid)}`, [{ id: "fP", label: "Perfil", type: "select", options: Object.entries(MK_PERFIS).filter(([k]) => k !== "gestor").map(([v, x]) => ({ v, t: x.nome })), value: atual?.perfil || "atendimento" }, { id: "fI", type: "info", html: "Gestores são os Editores do painel (definido no compartilhamento)." }], "Salvar", async (f) => {
+  abrirForm(`Perfil de ${nomeU(uid)}`, [{ id: "fP", label: "Perfil", type: "select", options: Object.entries(MK_PERFIS).filter(([k]) => k !== "gestor").map(([v, x]) => ({ v, t: x.nome })), value: atual?.perfil || "atendimento" }, { id: "fI", type: "info", html: "Gestores são definidos no sistema da clínica." }], "Salvar", async (f) => {
     await gravar("mk_perfis", uid, { perfil: f.fP, por: S.uid, em: agoraISO() }, `Perfil de marketing: ${f.fP}`, atual); toast("Perfil salvo");
   });
+}
+/* Financeiro fictício: na demonstração nenhum número real aparece na tela */
+const FIN_DEMO = ["atendimentos", "titulos", "membros", "movimentos", "repasses", "socias", "lucros", "fechamentos", "conciliacoes"];
+function finDemo(atend, titulos) {
+  const d = (n) => E.addDias(hoje, n), sv = (tabAtual()?.servicos || []).filter(s => s.grupo === "Consulta médica" && s.particular > 0), pr = ["Dra. Exemplo Clínica", "Dr. Fictício Neuro", "Psi. Modelo"];
+  const membros = ["Ana Exemplo", "Bruno Fictício", "Carla Teste", "Diego Modelo", "Eva Simulada"].map((n, i) => ({ _id: "dm" + i, contrato: "CMA-D" + (i + 1), titular: n, plano: "CMA+ Individual", dependentes: [], adicionais: 0, adesao: d(-70 + i * 9), valorMensal: 49.9, status: i === 4 ? "Cancelado" : "Ativo", canceladoEm: i === 4 ? d(-6) : "", mensalidadesAnteriores: 0 }));
+  const ats = sv.length ? Array.from({ length: 34 }, (_, i) => { const s = sv[i % sv.length], cma = i % 3 === 1, v = cma ? s.cma : s.particular, dia = d(-1 - Math.floor(i * 1.6)); return { _id: "df" + i, codigo: "AT-F" + (100 + i), data: dia, competencia: dia.slice(0, 7), paciente: "P-9" + String(i).padStart(5, "0"), profissional: pr[i % 3], servico: s.servico, servicoId: s.id, grupo: s.grupo, modalidade: cma ? "CMA+" : "Particular", membroId: cma ? "dm" + i % 4 : "", status: "Realizado", precoTabela: v, desconto: 0, valorCobrado: v, repPct: cma ? s.repCma : s.repParticular, repasseFixo: 0, regra: "Exemplo", tabelaVigencia: tabAtual().vigencia, recebimentos: i % 6 === 5 ? [] : [{ id: "r", data: dia, valor: v, meio: "Pix", parcelas: 1, conta: "banco", taxa: 0, creditos: [{ n: 1, data: dia, valor: v, taxa: 0, liquido: v, conciliado: i > 8 }] }] }; }) : [];
+  const mens = membros.slice(0, 4).map((m, i) => ({ _id: "dmr" + i, codigo: "TR-F" + i, natureza: "receber", categoria: "Mensalidade CMA+", centroCusto: "Clube CMA+", competencia: hoje.slice(0, 7), vencimento: d(i * 4 - 8), valor: 49.9, contraparte: m.titular, descricao: "Mensalidade (exemplo)", membroId: m._id, baixas: i < 2 ? [{ id: "b", data: d(i * 4 - 8), valor: 49.9, conta: "banco" }] : [], status: "Ativo" }));
+  const pag = [["Aluguel e IPTU", 2500, -9, 1], ["Energia elétrica", 420, 4], ["Sistema e software", 380, 9], ["Materiais de enfermagem", 260, -2]].map(([c, v, n, pg], i) => ({ _id: "dpg" + i, codigo: "CP-F" + i, natureza: "pagar", categoria: c, centroCusto: "Administrativo", competencia: hoje.slice(0, 7), vencimento: d(n), valor: v, contraparte: "Fornecedor exemplo " + (i + 1), descricao: "Despesa fictícia", baixas: pg ? [{ id: "b", data: d(n), valor: v, conta: "banco" }] : [], status: "Ativo" }));
+  return { atendimentos: [...ats, ...atend], titulos: [...titulos.map(t => ({ ...t, vencimento: t.vencimento || t.competencia, centroCusto: "Comercial e marketing", contraparte: "Meta (exemplo)" })), ...mens, ...pag], membros, movimentos: [], repasses: [], socias: [], lucros: [], fechamentos: {}, conciliacoes: {} };
+}
+/* liga: as telas leem o fictício; o que chegar do banco enquanto isso fica guardado e volta ao desligar */
+const finReal = {};
+function trocarFinanceiro(demo) {
+  for (const k of FIN_DEMO) {
+    if (demo) { finReal[k] = S[k]; Object.defineProperty(S, k, { configurable: true, enumerable: true, get: () => demo[k], set: (v) => { finReal[k] = v; } }); }
+    else if (k in finReal) { Object.defineProperty(S, k, { configurable: true, enumerable: true, writable: true, value: finReal[k] }); delete finReal[k]; }
+  }
 }
 /* dados fictícios para demonstração (nunca gravados) */
 function dadosDemo() {
@@ -6460,7 +6358,7 @@ function dadosDemo() {
   const gastos = [{ _id: "dg1", campanhaId: "dk1", categoria: "Mídia paga", competencia: hoje.slice(0, 7), orcado: 1500, tituloId: "dt1", pct: 100 }, { _id: "dg2", campanhaId: "dk2", categoria: "Impressos", competencia: hoje.slice(0, 7), orcado: 400, comprometido: 380 }];
   const titulos = [{ _id: "dt1", codigo: "CP-DEMO", natureza: "pagar", categoria: "Marketing", descricao: "Impulsionamento Meta (exemplo)", valor: 900, competencia: d(-15), status: "Ativo", baixas: [{ id: "b1", data: d(-14), valor: 900 }] }];
   return { mk: { contatos, oportunidades: ops, interacoes: [], tarefas: [], campanhas: camp, gastos, midia: [], planos: [], conteudos: [{ _id: "dct1", tema: "Como funciona o CMA+ (exemplo)", canal: "Instagram", formato: "Carrossel", status: "Revisão", saude: false, dataPrevista: d(3), versao: 1 }], biblioteca: [], autorizacoes: [], modelos: [], avaliacoes: [{ _id: "dav1", plataforma: "Perfil da Empresa no Google", data: d(-4), nota: 5, texto: "Atendimento acolhedor (exemplo).", temas: ["atendimento"] }], parceiros: [], consistencia: [], automacoes: [], execucoes: [], aprovacoes: [{ tipo: "campanha", alvoId: "dk1", decisao: "aprovado", em: t(-21) }], revisoes: [], perfis: [], agregados: [], config: S.mk.config },
-    fin: { atendimentos: [...S.atendimentos, ...atend], titulos: [...S.titulos, ...titulos], membros: S.membros } };
+    fin: finDemo(atend, titulos) };
 }
 
 /* ===== Marketing → Integração Vitta Link (CRM) =====
@@ -6533,13 +6431,13 @@ async function salvarVlCfg(vitta, resumo) {
 function previaVitta(pac) {
   const M = MKS(), pl = VL.planejar(M, FS(), pac, { agora: agoraISO(), uid: S.uid }), out = $("vlRes");
   if (pl.erros.length) { out.innerHTML = `<div class="notice">${pl.erros.map(esc).join("<br>")}</div>`; return; }
-  const k = pl.contagem, livres = 25000 - docsBanco();
-  const bloqueio = pl.novosDocs > livres - 2500 ? `O pacote cria ${int(pl.novosDocs)} documentos e o banco do painel tem ${int(livres)} livres (reserva de 2.500). Importe um período menor.` : "";
+  const k = pl.contagem;
+  const bloqueio = "";
   abrir("Prévia da importação do Vitta Link", `<p>Período ${esc(fmtD(pac.periodo.de))} a ${esc(fmtD(pac.periodo.ate))} · gerado em ${esc(fmtDT(pac.geradoEm))}</p>
     <dl class="meta"><dt>Pessoas</dt><dd>${int(k.novos)} nova(s) · ${int(k.ligados)} já cadastrada(s) no painel e ligada(s) ao Vitta Link · ${int(k.atualizados)} atualizada(s) · ${int(k.iguais)} sem mudança</dd>
     <dt>Oportunidades</dt><dd>${int(k.opsNovas)} nova(s) · ${int(k.opsAtualizadas)} atualizada(s) · ${int(k.opsIguais)} sem mudança · ${int(k.ignoradas)} cartão(ões) de funis que o painel não usa</dd>
     <dt>Ligações com o financeiro</dt><dd>${int(k.vinculosAtendimento)} consulta(s) realizada(s) ligada(s) ao atendimento</dd><dt>Conversas</dt><dd>${int(k.interacoes)} dia(s) com conversa (só contagem)</dd><dt>Descadastros</dt><dd>${int(k.descadastros)}</dd>
-    <dt>Documentos novos</dt><dd>${int(pl.novosDocs)} (banco: ${int(docsBanco())} de 25.000)</dd></dl>
+    <dt>Documentos novos</dt><dd>${int(pl.novosDocs)}</dd></dl>
     ${pl.avisos.length ? `<div class="notice">${pl.avisos.slice(0, 12).map(esc).join("<br>")}${pl.avisos.length > 12 ? `<br>… e mais ${pl.avisos.length - 12}` : ""}</div>` : ""}${bloqueio ? `<div class="notice bd">${esc(bloqueio)}</div>` : ""}`,
     [{ t: "Cancelar", f: () => dlg.close() }, ...(bloqueio ? [] : [{ t: "Importar", pri: true, f: () => aplicarVitta(pac, pl) }])]);
 }
@@ -6632,47 +6530,52 @@ function gPodeVer(k) {
 const gPrimeira = () => { for (const g of GRUPOS) for (const [k] of areasDo(g)) if (gPodeVer(k)) return k; return "mk_relat"; };
 
 /* ---------- navegação ---------- */
+const COR_GRUPO = { central: "brand", ops: "teal", fin: "brand", mk: "accent", cma: "accent", pessoas: "info", compras: "teal", estrutura: "info", qualidade: "teal", estrategia: "info", relatorios: "deep", config: "deep" };
+const svgI = (d, t) => `<svg viewBox="0 0 24 24" width="${t || 18}" height="${t || 18}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const gruposAbertos = new Set();
 function gMontarNav() {
-  const g = grupoDe(S.tab);
-  const sel = $("gGrupo");
-  if (sel) {
-    const gs = GRUPOS.filter(x => areasDo(x).some(a => gPodeVer(a[0])));
-    sel.innerHTML = gs.map(x => `<option value="${x.k}"${x.k === g.k ? " selected" : ""}>${esc(x.t)}</option>`).join("");
-    $("gTopo").hidden = S.canWrite === false;
-  }
-  $("tabs").innerHTML = areasDo(g).filter(([k]) => gPodeVer(k)).map(([k, t]) => `<button type="button" data-t="${k}" aria-selected="${S.tab === k}" title="${esc(t)}">${ico(k)}<span>${esc(t)}</span></button>`).join("");
+  const g = grupoDe(S.tab), item = (k, t) => `<button type="button" class="it" data-t="${k}" aria-selected="${S.tab === k}"><span class="q">${ico(k)}</span><span>${esc(t)}</span></button>`;
+  if ($("gTopo")) $("gTopo").hidden = S.canWrite === false;
   const fav = favoritos().filter(k => gPodeVer(k) && todasAreas().some(a => a[0] === k));
-  $("gFav").innerHTML = fav.length ? `<div class="gsub">Favoritos</div>` + fav.map(k => `<button type="button" class="gfv" data-t="${k}">${esc(nomeArea(k))}</button>`).join("") : "";
-  const b = $("gFavBtn"); if (b) { const on = favoritos().includes(S.tab); b.textContent = on ? "★ Remover dos favoritos" : "☆ Favoritar esta área"; b.setAttribute("aria-pressed", String(on)); }
+  const nav = $("tabs"), rol = nav.scrollTop;
+  const bloco = (k, t, icone, cor, atual, aberto, itens) => `<div class="gr${atual ? " atual" : ""}" style="--cubo:var(--${cor})"><button type="button" class="gr-t" data-g="${k}" aria-expanded="${aberto}" title="${esc(t)}"><i></i><span class="gr-ic">${svgI(icone, 20)}</span><span>${esc(t)}</span><svg class="chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>${aberto ? itens : ""}</div>`;
+  nav.innerHTML = (fav.length ? bloco("_fav", "Favoritos", '<path d="m12 3 2.8 5.7 6.2.9-4.500 4.400 1.100 6.200L12 17.300l-5.600 2.900 1.100-6.200L3 9.600l6.200-.9z"/>', "ring", false, !gruposAbertos.has("-_fav"), fav.map(k => item(k, nomeArea(k)).replace('aria-selected="true"', 'aria-selected="false"')).join("")) : "")
+    + GRUPOS.map(x => { const as = areasDo(x).filter(([k]) => gPodeVer(k)); if (!as.length) return ""; const atual = x.k === g.k, aberto = atual ? !gruposAbertos.has("-" + x.k) : gruposAbertos.has(x.k); return bloco(x.k, x.t, ICON[as[0][0]] || "", COR_GRUPO[x.k] || "brand", atual, aberto, as.map(([k, t]) => item(k, t)).join("")); }).join("");
+  nav.scrollTop = rol; const sel = nav.querySelector('[aria-selected="true"]'); if (sel) { const a = sel.offsetTop - nav.offsetTop; if (a < nav.scrollTop || a + 40 > nav.scrollTop + nav.clientHeight) nav.scrollTop = Math.max(0, a - 80); }
+  $("mTitulo").textContent = nomeArea(S.tab);
+  const b = $("gFavBtn"); if (b) { const on = favoritos().includes(S.tab); b.querySelector("span").textContent = on ? "Tirar dos favoritos" : "Favoritar esta tela"; b.setAttribute("aria-pressed", String(on)); }
+}
+function menuCelular(abrir) { $("app").classList.toggle("menu-aberto", abrir); $("mAbrir").setAttribute("aria-expanded", String(abrir)); if (abrir) $("lateral").querySelector("button,input").focus(); }
+function trocarSistema() {
+  abrir("Trocar de sistema", `<p class="lead">Cada clínica tem o próprio sistema, com o próprio login. Ele abre em outra aba e o CMA 360 continua aqui.</p><div class="sist">${(window.CMA360_SISTEMAS || []).filter(x => x.url).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.icone)}" alt=""><span><b>${esc(x.nome)}</b><small>${esc(x.texto)}</small></span></a>`).join("")}</div>`, [{ t: "Fechar", f: () => dlg.close() }]);
 }
 function favoritos() { try { return JSON.parse(localStorage.getItem("cma-360-fav") || "[]"); } catch (e) { return []; } }
-function irPara(k) { if (!gPodeVer(k)) { toast("Sem acesso a esta área."); return; } S.tab = k; try { localStorage.setItem("cma-fin2-tab", k); } catch (e) {} montarNav(); render(); window.scrollTo(0, 0); }
+function irPara(k) { if (!gPodeVer(k)) { toast("Sem acesso a esta área."); return; } S.tab = k; try { localStorage.setItem("cma-fin2-tab", k); } catch (e) {} menuCelular(false); montarNav(); render(); window.scrollTo(0, 0); }
 function montarTopo() {
-  const sw = document.querySelector(".modsw"); if (sw) sw.style.display = "none";
-  const box = document.createElement("div"); box.id = "gTopo"; box.className = "gtopo";
-  box.innerHTML = `<label class="gsel">Módulo<select id="gGrupo" aria-label="Módulo"></select></label>
-    <div class="gbusca"><input type="search" id="gBusca" placeholder="Buscar (pessoas, itens, documentos…)" aria-label="Busca global"></div>
-    <label class="gsel">Ação rápida<select id="gAcao" aria-label="Ação rápida"><option value="">Escolha…</option>${ACOES_RAPIDAS.map((a, i) => `<option value="${i}">${esc(a.t)}</option>`).join("")}</select></label>`;
-  const nav = $("tabs"); nav.parentNode.insertBefore(box, nav);
-  const fv = document.createElement("div"); fv.id = "gFav"; fv.className = "gfav"; nav.parentNode.insertBefore(fv, nav.nextSibling);
-  const fb = document.createElement("button"); fb.id = "gFavBtn"; fb.type = "button"; fb.className = "sm gfavbtn"; fv.parentNode.insertBefore(fb, fv.nextSibling);
-  $("gGrupo").onchange = () => { const g = GRUPOS.find(x => x.k === $("gGrupo").value); const k = areasDo(g).map(a => a[0]).find(gPodeVer); if (k) irPara(k); };
-  $("gAcao").onchange = () => { const i = $("gAcao").value; $("gAcao").value = ""; if (i !== "") ACOES_RAPIDAS[+i].f(); };
-  $("gBusca").addEventListener("keydown", e => { if (e.key === "Enter") buscaGlobal($("gBusca").value); });
-  fv.addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (b) irPara(b.dataset.t); });
-  fb.onclick = () => { let f = favoritos(); f = f.includes(S.tab) ? f.filter(x => x !== S.tab) : [...f, S.tab].slice(-12); try { localStorage.setItem("cma-360-fav", JSON.stringify(f)); } catch (e) {} montarNav(); };
-  const st = document.createElement("style"); st.textContent = `.gtopo{display:flex;flex-direction:column;gap:8px;margin:0 2px 12px}.gsel{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);font-weight:600}
-    .gsub{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 8px 4px;font-weight:700}.gfav{display:flex;flex-direction:column;gap:2px}.gfv{border:0;background:none;text-align:left;color:var(--muted);padding:4px 10px;font-size:13px}
-    .gfavbtn{margin:10px 6px 0}.seg{display:inline-flex;gap:2px;background:var(--surface-2);border-radius:9px;padding:3px}.seg button{border:0;background:none;padding:5px 12px;border-radius:7px}.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-    .ag{display:grid;gap:4px}.ag-row{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:start}.ag-h{font-size:12px;color:var(--muted);padding-top:6px;font-variant-numeric:tabular-nums}
-    .ag-it{border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:7px;padding:5px 8px;background:var(--surface);cursor:pointer;font-size:13px;margin-bottom:3px}.ag-it.Cancelado,.ag-it.Reagendado{opacity:.55;border-left-color:var(--muted)}.ag-it.Faltou{border-left-color:var(--bad)}.ag-it.Concluído{border-left-color:var(--good)}.ag-it.Chegou,.ag-it[class*="Em"]{border-left-color:var(--warn)}
-    .acard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);margin-bottom:8px}.acard dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 10px;margin:6px 0 0;font-size:13px}.acard dt{color:var(--muted);font-weight:600}.acard dd{margin:0}
-    .acard>.pill{align-self:start}dl.meta dd a{word-break:break-all}.pr-Alta{background:var(--bad-bg);color:var(--bad)}.pr-Média{background:var(--warn-bg);color:var(--warn)}.pr-Baixa{background:var(--surface-2);color:var(--muted)}
-    .mini{font-size:12.5px;color:var(--muted)}.ck-list label{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line)}.ck-list input{width:auto;margin-top:3px}
-    .stack>*+*{margin-top:12px}.three{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-    @media print{aside.side,.filters,.toolbar,button{display:none!important}.app{display:block}main{padding:0}}
-    @media (max-width:900px){.gtopo{display:grid;grid-template-columns:1fr 1fr}.gbusca{grid-column:1/-1}.gfav,.gfavbtn{display:none}}`;
-  document.head.appendChild(st);
+  const nav = $("tabs"), box = document.createElement("div"); box.id = "gTopo"; box.className = "gtopo";
+  box.innerHTML = `<div class="gbusca">${svgI('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/>', 16)}<input type="search" id="gBusca" placeholder="Buscar em tudo" aria-label="Buscar pessoas, itens, documentos e telas" enterkeyhint="search"></div>
+    <select id="gAcao" aria-label="Ação rápida"><option value="">+ Ação rápida</option>${ACOES_RAPIDAS.map((a, i) => `<option value="${i}">${esc(a.t)}</option>`).join("")}</select>`;
+  nav.before(box);
+  const lin = (id, d, t) => `<button type="button" class="lin" id="${id}" title="${t}">${svgI(d)}<span>${t}</span></button>`;
+  $("peMenu").insertAdjacentHTML("beforeend", lin("gFavBtn", '<path d="m12 3 2.800 5.700 6.200.9-4.500 4.400 1.100 6.200L12 17.300l-5.600 2.900 1.100-6.200L3 9.600l6.200-.9z"/>', "Favoritar esta tela")
+    + lin("gTrocar", '<path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/>', "Trocar de sistema")
+    + `<div class="duplo">${lin("gTema", '<path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/>', "Escuro")}${lin("gSair", '<path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/>', "Sair")}</div>`);
+  const tema = () => { const e = document.documentElement.dataset.theme === "dark"; $("gTema").title = $("gTema").querySelector("span").textContent = e ? "Claro" : "Escuro"; }; tema();
+  $("gTema").onclick = () => { const n = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = n; try { localStorage.setItem("cma-360-tema", n); } catch (e) {} tema(); };
+  $("gTrocar").onclick = () => { menuCelular(false); trocarSistema(); };
+  $("gSair").onclick = () => window.cma360Sair && window.cma360Sair();
+  $("gAcao").onchange = () => { const i = $("gAcao").value; $("gAcao").value = ""; if (i !== "") { menuCelular(false); ACOES_RAPIDAS[+i].f(); } };
+  $("gBusca").addEventListener("keydown", e => { if (e.key === "Enter") { menuCelular(false); buscaGlobal($("gBusca").value); } });
+  $("gFavBtn").onclick = () => { let f = favoritos(); f = f.includes(S.tab) ? f.filter(x => x !== S.tab) : [...f, S.tab].slice(-12); try { localStorage.setItem("cma-360-fav", JSON.stringify(f)); } catch (e) {} montarNav(); };
+  nav.addEventListener("click", e => { const b = e.target.closest("button[data-g]"); if (!b) return; const k = b.dataset.g, app = $("app");
+    if (app.classList.contains("recolhido") && innerWidth > 900) { recolher(false); gruposAbertos.delete("-" + k); if (k !== grupoDe(S.tab).k) gruposAbertos.add(k); montarNav(); return; }
+    const marca = k === "_fav" || k === grupoDe(S.tab).k ? "-" + k : k; if (gruposAbertos.has(marca)) gruposAbertos.delete(marca); else gruposAbertos.add(marca); montarNav(); });
+  const recolher = (v) => { $("app").classList.toggle("recolhido", v); try { localStorage.setItem("cma-360-menu", v ? "1" : "0"); } catch (e) {} };
+  try { if (localStorage.getItem("cma-360-menu") === "1") recolher(true); } catch (e) {}
+  $("mRecolher").onclick = () => { if (innerWidth <= 900) menuCelular(false); else recolher(!$("app").classList.contains("recolhido")); };
+  $("mAbrir").onclick = () => menuCelular(true); $("mFundo").onclick = () => menuCelular(false);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && $("app").classList.contains("menu-aberto")) { menuCelular(false); $("mAbrir").focus(); } });
+  $("fMais").onclick = () => { const a = $("filters").classList.toggle("aberto"); $("fMais").setAttribute("aria-expanded", String(a)); };
 }
 
 /* ---------- dados ---------- */
@@ -6748,7 +6651,7 @@ const dataBR = (d) => fmtD(d);
 const optsColab = (vazio) => [...(vazio ? [{ v: "", t: vazio }] : []), ...gRh("colab").filter(c => c.ativo !== false).map(c => ({ v: c._id, t: c.nome + (c.funcao ? " · " + c.funcao : "") }))];
 const RESP_FUNCOES = Object.entries(FUNCOES).map(([v, x]) => ({ v, t: x.nome }));
 const respTxt = (r) => FUNCOES[r] ? FUNCOES[r].nome : (colabDe(r) ? colabDe(r).nome : (r && r.startsWith && r.startsWith("u_") ? nomeU(r) : r || "—"));
-async function baixarJSON(nome, obj) { if (!DL) { toast("Download indisponível nesta visualização."); return; } try { await DL.save({ filename: nome, data: JSON.stringify(obj, null, 1) }); } catch (e) { if (e?.code !== "declined") toast("O download não foi concluído."); } }
+async function baixarJSON(nome, obj) { if (!DL) { toast("Download indisponível neste navegador."); return; } try { await DL.save({ filename: nome, data: JSON.stringify(obj, null, 1) }); } catch (e) { if (e?.code !== "declined") toast("O download não foi concluído."); } }
 function lerArquivoJSON(cb) { const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json"; i.onchange = () => { const f = i.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { cb(JSON.parse(r.result), f.name); } catch (e) { toast("Arquivo inválido."); } }; r.readAsText(f); }; i.click(); }
 const segHTML = (id, ops, cur) => `<div class="seg" id="${id}" role="group">${ops.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${v === cur}">${esc(t)}</button>`).join("")}</div>`;
 function segOn(id, fn) { const el = $(id); if (el) el.addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b) fn(b.dataset.v); }); }
@@ -7145,7 +7048,7 @@ VIEWS.c_ia = (v) => {
   const c = $("iaC");
   if (sec === "perg") {
     c.innerHTML = `<div class="chips">${PERGUNTAS.map(([k, t]) => `<button type="button" class="chip" data-pq="${k}">${esc(t)}</button>`).join("")}</div>
-      ${S.sample ? `<div class="toolbar" style="margin-top:10px"><input id="iaLivre" placeholder="Outra pergunta sobre os indicadores (a IA responde só com os agregados calculados)"><button type="button" id="iaLivreB">Perguntar</button></div>` : '<p class="help">A leitura por IA não está disponível nesta visualização; as respostas calculadas continuam funcionando.</p>'}<div id="iaR"></div>`;
+      ${S.sample ? `<div class="toolbar" style="margin-top:10px"><input id="iaLivre" placeholder="Outra pergunta sobre os indicadores (a IA responde só com os agregados calculados)"><button type="button" id="iaLivreB">Perguntar</button></div>` : '<p class="help">A leitura por IA não está disponível neste navegador; as respostas calculadas continuam funcionando.</p>'}<div id="iaR"></div>`;
     c.querySelectorAll("[data-pq]").forEach(b => b.onclick = () => { const r = responder(b.dataset.pq); $("iaR").innerHTML = respostaHTML(r); if ($("iaLer")) $("iaLer").onclick = () => iaLer(r); });
     if ($("iaLivreB")) $("iaLivreB").onclick = () => { const q = $("iaLivre").value.trim(); if (!q) return; const todas = PERGUNTAS.map(([k]) => responder(k)); const r = { pergunta: q, periodo: periodoTxt(periodo()), filtros: "nenhum", fontes: ["respostas calculadas do sistema"], fatos: todas.flatMap(x => x.fatos.map(f => `${x.pergunta} ${f}`)), associacoes: todas.flatMap(x => x.associacoes), hipoteses: [], limitacoes: todas.flatMap(x => x.limitacoes) }; $("iaR").innerHTML = respostaHTML(r); $("iaLer") && iaLer(r, q); };
   } else simulacaoUI(c);
@@ -8295,8 +8198,8 @@ function testesAceite() {
   const b = G.backup({ t: [{ _id: "a", v: 1 }] }, "x"); ok("Backup íntegro e restaurável", G.verificarBackup(JSON.parse(JSON.stringify(b))).ok && G.restaurarEmMemoria(b).t[0].v === 1, "hash confere");
   const A = G.ALCADA_PADRAO, pf = { g: ["gestor"], s1: ["socia"], s2: ["socia"] }, ap = (por, valor) => ({ tipo: "compra", alvoId: "q", decisao: "aprovado", por, valor, em: "x" });
   ok("Alçadas de compra", G.situacaoAprovacao(req, [ap("g", 100)], pf, A).ok && !G.situacaoAprovacao({ ...req, valorEstimado: 5000 }, [ap("s1", 5000)], pf, A).ok, "acima de 3.000 exige duas sócias");
-  const at = E.calcularAtendimento({ tabelas: S.tabelas.length ? S.tabelas : [], data: hoje, servico: "Psiquiatria adulta", modalidade: E.MOD.CORT, membro: { status: "Ativo", cortesiaDisponivel: true }, profissional: "x" });
-  if (S.tabelas.length) ok("Cortesia com receita zero e repasse 70% do CMA+", at.valorCobrado === 0 && at.repasseFixo > 0, "tabela vigente");
+  const at = E.calcularAtendimento({ tabelas: S.tabelas.length ? S.tabelas : [], data: hoje, servico: ((tabAtual()?.servicos || []).find(s => s.grupo === "Consulta médica" && s.ativo !== false && s.cma > 0) || {}).servico, modalidade: E.MOD.CORT, membro: { status: "Ativo", cortesiaDisponivel: true }, profissional: "x" });
+  if (S.tabelas.length) ok("Cortesia com receita zero e repasse sobre o preço CMA+", at.valorCobrado === 0 && at.repasseFixo > 0, "tabela vigente");
   return out;
 }
 VIEWS.r_testes = (v) => {
@@ -8313,7 +8216,7 @@ VIEWS.g_cfg = (v) => {
   carregarNomes(Object.keys(us));
   v.innerHTML = cab("Configurações gerais", "Parâmetros do CMA 360, funções de cada usuário, regras de alerta e modo demonstração. O servidor valida três níveis (Visualizador, Colaborador, Editor); as funções organizam o que cada pessoa vê e quem aprova.",
     `<div class="grid two"><div class="panel"><h3>Parâmetros</h3><dl class="meta"><dt>Unidade</dt><dd>${esc(gg.unidade)}</dd><dt>Alçadas de compra</dt><dd>até ${brl(gg.alcadas.gestor)} gestor · até ${brl(gg.alcadas.umaSocia)} uma sócia · acima, duas sócias</dd><dt>Rateio de custos fixos</dt><dd>${esc(gg.rateio)}</dd><dt>Limite de faltas para alerta</dt><dd>${gg.faltasLimite ? pct(gg.faltasLimite) : "não definido (sem alerta)"}</dd><dt>Espera máxima na lista</dt><dd>${gg.esperaLimiteDias ? gg.esperaLimiteDias + " dias" : "não definido (sem alerta)"}</dd><dt>Fechamento do mês até o dia</dt><dd>${gg.diaFechamento}</dd></dl>${ed ? '<button type="button" id="cfG">Editar parâmetros</button>' : ""}</div>
-      <div class="panel"><h3>Capacidade do banco</h3><p>${int(n)} de 25.000 documentos (${pct(n / 25000)}).</p><p class="help">Agenda e estoque guardam um documento por dia. Atendimentos e contatos são um documento cada; ao se aproximar do limite, arquive meses fechados (backup) ou migre para o sistema do CMA.</p>
+      <div class="panel"><h3>Capacidade do banco</h3><p>${int(n)} registros guardados no banco da clínica (Supabase).</p><p class="help">Agenda, atendimentos e contatos vêm do sistema da clínica a cada 15 minutos.</p>
         <h3 style="margin-top:12px">Modo demonstração</h3><p class="help">Dados fictícios em todos os módulos, só nesta tela, sem gravar nada.</p><button type="button" id="gcDemo">${S.gDemo ? "Desligar demonstração" : "Ligar demonstração"}</button></div></div>
     <div class="panel" style="margin-top:12px"><h3>Funções dos usuários</h3><p class="help">Gestor e sócias aprovam compras pela alçada. "Profissional de saúde" é a única função que marca prioridade assistencial na lista de espera. Viewers continuam só com relatórios agregados.</p><div id="cfU"></div>${ed ? '<div class="toolbar" style="margin-top:8px"><input id="cfBusca" placeholder="Nome da pessoa (precisa ter acesso ao painel)" style="max-width:280px"><button type="button" id="cfBuscar">Buscar</button><span id="cfRes"></span></div>' : ""}</div>
     <div class="panel" style="margin-top:12px"><h3>Regras de alerta</h3><div id="cfA"></div></div>
@@ -8404,7 +8307,7 @@ async function restaurarAusentes(b, cmp) {
 }
 
 /* ================= DEMONSTRAÇÃO (dados fictícios, só em memória) ================= */
-function alternarDemo() { const on = !(S.mkDemo || S.gDemo); S.mkDemo = on ? dadosDemo() : null; S.gDemo = on ? dadosDemoG() : null; render(); }
+function alternarDemo() { const on = !(S.mkDemo || S.gDemo); S.mkDemo = on ? dadosDemo() : null; S.gDemo = on ? dadosDemoG() : null; trocarFinanceiro(on ? S.mkDemo.fin : null); window.cma360Demo = on; render(); }
 function dadosDemoG() {
   const d = (n) => E.addDias(hoje, n), P = ["Dra. Exemplo Clínica", "Dr. Fictício Neuro", "Psi. Modelo"], g = { cad: [], rec: [], agenda: [], ops: [], estmov: [], aprov: [], rh: [], trein: [], docs: [], cfg: {}, ev: [], leituras: [], priv: [], notif: [], clima: [] };
   g.rec.push({ _id: "ds1", tipo: "sala", nome: "Consultório 1" }, { _id: "ds2", tipo: "sala", nome: "Consultório 2" }, { _id: "ds3", tipo: "sala", nome: "Sala de procedimentos" });

@@ -11,7 +11,8 @@
  *                e gravação com conferência de versão (ninguém sobrescreve
  *                alteração de outra pessoa sem ver).
  *   user       → a conta do Vitta Link (Supabase Auth). Gestor = Editor do
- *                painel; secretaria = Colaborador (regra: cma360_papel()).
+ *                painel; os demais só entram se estiverem na lista
+ *                cma360_acessos (regra: cma360_papel()).
  *   downloads  → baixa o arquivo no navegador.
  *   assets     → pasta privada cma360-arquivos do Storage.
  *   sample     → assistente de IA: ainda não ligado fora do Claude (null).
@@ -22,6 +23,8 @@
 (() => {
   "use strict";
   const cfg = window.CMA360_CONFIG || {};
+  // Aparência: a do sistema do Avelar é clara; o tema escuro é escolha da pessoa, guardada no navegador.
+  try { document.documentElement.dataset.theme = localStorage.getItem("cma-360-tema") === "dark" ? "dark" : "light"; } catch (e) { document.documentElement.dataset.theme = "light"; }
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: "cma360-sessao" },
   });
@@ -61,7 +64,7 @@
   async function lerColecao(colecao) {
     const docs = new Map();
     for (let de = 0; ; de += 1000) {
-      const { data, error } = await sb.from(TABELA).select("id,dados,versao").eq("colecao", colecao).range(de, de + 999);
+      const { data, error } = await sb.from(TABELA).select("id,dados,versao").eq("colecao", colecao).order("id").range(de, de + 999); // sem ordem fixa, páginas podem repetir ou pular registros
       if (error) throw erro(error);
       for (const r of data) docs.set(r.id, { dados: r.dados, versao: r.versao });
       if (data.length < 1000) break;
@@ -71,8 +74,13 @@
   function entrada(colecao) {
     let c = colecoes.get(colecao);
     if (!c) {
-      c = { docs: new Map(), ouvintes: new Set(), carregada: false };
-      c.pronto = lerColecao(colecao).then((docs) => { c.docs = docs; c.carregada = true; return c; });
+      c = { docs: new Map(), ouvintes: new Set(), carregada: false, durante: [] };
+      c.pronto = lerColecao(colecao).then((docs) => {
+        c.docs = docs; c.carregada = true;
+        // mudanças que chegaram enquanto a coleção ainda carregava
+        for (const [id, l] of c.durante) { if (!l) docs.delete(id); else if (!docs.has(id) || docs.get(id).versao < l.versao) docs.set(id, l); }
+        c.durante = []; return c;
+      });
       c.pronto.catch(() => colecoes.delete(colecao));
       colecoes.set(colecao, c);
     }
@@ -85,16 +93,21 @@
     const docs = [...c.docs.entries()].map(([id, l]) => fotoDoc(id, l));
     return { docs, size: docs.length, empty: !docs.length, forEach: (f) => docs.forEach(f) };
   }
-  function avisar(colecao, id) {
+  function avisarColecao(colecao) {
     const c = colecoes.get(colecao);
     if (c && c.carregada) for (const f of c.ouvintes) { try { f(fotoColecao(c)); } catch (e) { console.error(e); } }
-    const s = ouvintesDoc.get(colecao + "/" + id);
-    if (s) { const l = c?.docs.get(id); for (const f of s) { try { f(fotoDoc(id, l)); } catch (e) { console.error(e); } } }
   }
-  function guardar(colecao, id, linha) {
+  function avisar(colecao, id, linha, soDoc) {
+    if (!soDoc) avisarColecao(colecao);
+    const s = ouvintesDoc.get(colecao + "/" + id);
+    // a linha vem de quem chamou: documento avulso não tem a coleção na memória
+    if (s) { for (const f of s) { try { f(fotoDoc(id, linha)); } catch (e) { console.error(e); } } }
+  }
+  function guardar(colecao, id, linha, soDoc) {
     const c = colecoes.get(colecao);
     if (c && c.carregada) { if (linha) c.docs.set(id, linha); else c.docs.delete(id); }
-    avisar(colecao, id);
+    else if (c) c.durante.push([id, linha]);
+    avisar(colecao, id, linha, soDoc);
   }
 
   /* -------------------------------------------- tempo real (um canal só) */
@@ -109,8 +122,34 @@
         if (atual && atual.versao > n.versao) return; // chegou atrasado
         guardar(n.colecao, n.id, { dados: n.dados, versao: n.versao });
       })
-      .subscribe();
+      .subscribe((estado) => {
+        if (estado === "SUBSCRIBED") { if (caiu) { caiu = false; recuperar(); } }
+        else if (estado === "CHANNEL_ERROR" || estado === "TIMED_OUT" || estado === "CLOSED") caiu = true;
+      });
   }
+  // Depois de queda de internet ou do computador dormir, busca só o que mudou nesse meio-tempo.
+  let caiu = false, recuperando = false, desde = new Date().toISOString(), escondidoEm = 0;
+  async function recuperar() {
+    if (recuperando || !colecoes.size) return;
+    recuperando = true;
+    const mudaram = new Set(), inicio = new Date().toISOString(), corte = new Date(Date.parse(desde) - 120000).toISOString();
+    try {
+      for (let de = 0; ; de += 1000) {
+        const { data, error } = await sb.from(TABELA).select("colecao,id,dados,versao").gt("atualizado_em", corte).order("colecao").order("id").range(de, de + 999);
+        if (error) return; // tenta de novo na próxima volta
+        for (const r of data) {
+          const atual = colecoes.get(r.colecao)?.docs.get(r.id);
+          if (!(atual && atual.versao >= r.versao)) { guardar(r.colecao, r.id, { dados: r.dados, versao: r.versao }, true); mudaram.add(r.colecao); }
+        }
+        if (data.length < 1000) break;
+      }
+      desde = inicio;
+    } finally { recuperando = false; mudaram.forEach(avisarColecao); } // um aviso por coleção, não por registro
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { escondidoEm = Date.now(); return; }
+    if (escondidoEm && Date.now() - escondidoEm > 300000) recuperar();
+  });
 
   /* --------------------------------------------------- gravação por doc */
   const filas = new Map(); // "colecao/id" -> Promise (uma gravação por vez em cada documento)
@@ -121,6 +160,8 @@
     prox.finally(() => { if (filas.get(chave) === prox) filas.delete(chave); }).catch(() => {});
     return prox;
   }
+  // Trava única do modo demonstração: nenhum caminho de gravação passa por aqui com ele ligado.
+  function naoNaDemonstracao() { if (window.cma360Demo) throw Object.assign(new Error("Modo demonstração: nada foi gravado."), { code: "demo" }); }
   async function lerLinha(colecao, id) {
     const { data, error } = await sb.from(TABELA).select("dados,versao").eq("colecao", colecao).eq("id", id).maybeSingle();
     if (error) throw erro(error);
@@ -129,6 +170,7 @@
   // monta = (linhaAtual|null) => dados novos; null em `monta` com linha inexistente = erro not_found
   async function gravarDoc(colecao, id, monta) {
     const { uid } = await acesso;
+    naoNaDemonstracao();
     return enfileirar(colecao + "/" + id, async () => {
       for (let tentativa = 0; tentativa < 4; tentativa++) {
         const atual = await lerLinha(colecao, id);
@@ -216,6 +258,7 @@
   const PASTA = "cma360-arquivos";
   const assets = {
     async upload(arquivo) {
+      naoNaDemonstracao();
       const nome = String(arquivo.name || "arquivo").normalize("NFD").replace(/[^\w.-]+/g, "_").slice(-80);
       const caminho = `${new Date().toISOString().slice(0, 7)}/${novoId().slice(0, 12)}-${nome}`;
       const { error } = await sb.storage.from(PASTA).upload(caminho, arquivo, { upsert: false, contentType: arquivo.type || undefined });
@@ -247,39 +290,50 @@
     },
   };
 
-  /* --------------------------------------------------- tela de entrada */
-  const CSS = `
-  #cmaEntrada{position:fixed;inset:0;z-index:200;background:var(--bg,#F6F3EC);display:grid;place-items:center;padding:16px;font-family:var(--f-body,system-ui)}
-  #cmaEntrada .cx{background:var(--surface,#fff);border:1px solid var(--line,#DCD5C6);border-radius:12px;padding:22px;width:min(380px,100%);display:grid;gap:12px}
-  #cmaEntrada h1{font:800 22px var(--f-display,system-ui);margin:0}
-  #cmaEntrada p{margin:0;color:var(--muted,#5E6B68);font-size:14px}
-  #cmaEntrada label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted,#5E6B68)}
-  #cmaEntrada .erro{color:var(--bad,#B42318);font-size:13.5px;min-height:1em}
-  #cmaSair{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;font-size:12.5px;padding:4px 10px}`;
+  /* ------------------------------------- entrada: escolha do sistema e login */
+  // Cada clínica tem o próprio banco e o próprio login. A primeira tela só escolhe a porta.
+  const SISTEMAS = window.CMA360_SISTEMAS || [];
   function el(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; }
   let caixa = null;
-  function tela(html) {
-    if (!caixa) { document.head.appendChild(el(`<style>${CSS}</style>`)); caixa = el('<div id="cmaEntrada" role="dialog" aria-modal="true" aria-labelledby="cmaT"></div>'); document.body.appendChild(caixa); }
-    caixa.innerHTML = `<div class="cx"><div><h1 id="cmaT">CMA 360</h1><p>Centro Médico Avelar</p></div>${html}</div>`;
+  function cobrir(html, rotulo) {
+    if (!caixa) { caixa = el('<div id="cmaEntrada" role="dialog" aria-modal="true"></div>'); document.body.appendChild(caixa); const app = document.getElementById("app"); if (app) app.inert = true; }
+    caixa.setAttribute("aria-label", rotulo); caixa.innerHTML = html;
     return caixa;
   }
-  function fecharTela() { if (caixa) { caixa.remove(); caixa = null; } }
+  function tela(html) {
+    return cobrir(`<div class="cx"><div class="cab"><img src="/marca/cma360.svg" alt=""><h1>CMA 360</h1><p>Gestão do Centro Médico Avelar</p></div>${html}</div>`, "Entrar no CMA 360");
+  }
+  function fecharTela() { if (caixa) { caixa.remove(); caixa = null; const app = document.getElementById("app"); if (app) app.inert = false; } }
+  const escolheu = { ler() { try { return sessionStorage.getItem("cma-360-porta") === "1"; } catch (e) { return false; } }, marcar(v) { try { if (v) sessionStorage.setItem("cma-360-porta", "1"); else sessionStorage.removeItem("cma-360-porta"); } catch (e) {} } };
+  function telaEscolha() {
+    const porta = (x) => { const dentro = `<img src="${x.icone}" alt=""><b>${x.nome}</b><span>${x.texto}</span><em>Entrar</em>`; const cor = `style="--c:${x.cor}"`;
+      return x.url ? `<a class="porta" ${cor} href="${x.url}">${dentro}</a>` : `<button type="button" class="porta" ${cor} id="cmaAqui">${dentro}</button>`; };
+    const c = cobrir(`<div class="esc"><h1>Onde você quer entrar?</h1><p>Toque no ícone da clínica. Cada sistema pede o login dela.</p><div class="portas">${SISTEMAS.map(porta).join("")}</div></div>`, "Escolha o sistema");
+    c.querySelector("#cmaAqui").onclick = () => { escolheu.marcar(true); conferir(); };
+  }
 
   function telaLogin(msg) {
-    const c = tela(`<p>Entre com a mesma conta do sistema da clínica (Vitta Link).</p>
-      <form id="cmaF" class="f" style="display:grid;gap:10px">
-        <label>E-mail<input id="cmaE" type="email" autocomplete="username" required></label>
+    const avelar = SISTEMAS.find((x) => x.id === "avelar");
+    const c = tela(`<form id="cmaF">
+        <label>E-mail<input id="cmaE" type="email" autocomplete="username" placeholder="voce@email.com" required></label>
         <label>Senha<input id="cmaS" type="password" autocomplete="current-password" required></label>
-        <div class="erro" id="cmaErr">${msg || ""}</div>
+        <div class="erro" id="cmaErr" role="alert"></div>
         <button class="pri" type="submit">Entrar</button>
-      </form><p style="font-size:12.5px">Esqueceu a senha? Redefina pelo sistema da clínica.</p>`);
+      </form>
+      <p>Use o mesmo e-mail e senha do sistema do Centro Médico Avelar.</p>
+      <div class="liga"><button type="button" id="cmaTroca">← Trocar de sistema</button>${avelar ? `<a href="${avelar.url}/esqueci-a-senha" target="_blank" rel="noopener">Esqueci a senha</a>` : ""}</div>`);
+    c.querySelector("#cmaErr").textContent = msg || "";
     c.querySelector("#cmaE").focus();
+    c.querySelector("#cmaTroca").onclick = () => { escolheu.marcar(false); telaEscolha(); };
     c.querySelector("#cmaF").onsubmit = async (ev) => {
       ev.preventDefault();
-      const b = c.querySelector("button"); b.disabled = true;
-      const { error } = await sb.auth.signInWithPassword({ email: c.querySelector("#cmaE").value.trim(), password: c.querySelector("#cmaS").value });
-      if (error) { b.disabled = false; c.querySelector("#cmaErr").textContent = /invalid/i.test(error.message) ? "E-mail ou senha incorretos." : "Não foi possível entrar. Tente de novo."; return; }
-      conferir();
+      const b = c.querySelector("button[type=submit]"), volta = (t) => { b.disabled = false; b.textContent = "Entrar"; c.querySelector("#cmaErr").textContent = t; };
+      b.disabled = true; b.textContent = "Entrando…"; c.querySelector("#cmaErr").textContent = "";
+      try {
+        const { error } = await sb.auth.signInWithPassword({ email: c.querySelector("#cmaE").value.trim(), password: c.querySelector("#cmaS").value });
+        if (error) return volta(/invalid/i.test(error.message) ? "E-mail ou senha incorretos." : /not confirmed/i.test(error.message) ? "Confirme o e-mail da conta antes de entrar." : "Não foi possível entrar. Verifique a internet e tente de novo.");
+        await conferir();
+      } catch (e) { volta("Não foi possível entrar. Verifique a internet e tente de novo."); }
     };
   }
   function telaCodigo(factorId, msg) {
@@ -300,10 +354,13 @@
     };
   }
   function telaSemAcesso(texto) {
-    const c = tela(`<p>${texto}</p><button type="button" id="cmaVolta">Sair</button>`);
+    const c = tela(`<p>${texto}</p><button type="button" class="pri" id="cmaDeNovo">Tentar de novo</button><button type="button" id="cmaVolta">Usar outra conta</button>`);
+    c.querySelector("#cmaDeNovo").onclick = () => location.reload();
     c.querySelector("#cmaVolta").onclick = sair;
   }
-  async function sair() { try { await sb.auth.signOut(); } catch (e) {} location.reload(); }
+  // scope local: sair daqui não derruba a pessoa nos outros aparelhos
+  async function sair() { escolheu.marcar(false); try { await sb.auth.signOut({ scope: "local" }); } catch (e) {} location.reload(); }
+  window.cma360Sair = sair;
 
   let liberado = false;
   async function conferir() {
@@ -317,14 +374,14 @@
     }
     const { data: papel, error } = await sb.rpc("cma360_papel");
     if (error) return telaSemAcesso("Não foi possível conferir suas permissões. Verifique a conexão e recarregue a página.");
-    if (!papel) return telaSemAcesso("Sua conta não tem acesso ao CMA 360. O acesso é para gestor e secretaria. Se a clínica exige verificação em duas etapas, ative-a primeiro no sistema da clínica.");
+    if (!papel) return telaSemAcesso("Sua conta não tem acesso ao CMA 360. O acesso é para gestores e para pessoas liberadas pela gestão. Se a clínica exige verificação em duas etapas, ative-a primeiro no sistema da clínica.");
     fecharTela();
     if (!liberado) {
       liberado = true;
-      document.body.appendChild(el('<button id="cmaSair" type="button" class="sm">Sair</button>')).onclick = sair;
       resolverAcesso({ uid: session.user.id, papel });
     }
   }
+  function comecar() { if (escolheu.ler() || !SISTEMAS.length) conferir(); else telaEscolha(); }
   sb.auth.onAuthStateChange((evento) => { if (evento === "SIGNED_OUT" && liberado) location.reload(); });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", conferir); else conferir();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", comecar); else comecar();
 })();

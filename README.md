@@ -9,8 +9,10 @@ sem Lovable: é um site estático que fala direto com o Supabase do Avelar.
 | Arquivo | O que é |
 |---|---|
 | `index.html` | A página do painel (a mesma que rodava como artifact no Claude, versão 3.0). |
+| `estilo.css` | Design system: as mesmas cores, fontes, sombras e botões do sistema do Avelar (tema claro e escuro). |
+| `marca/`, `manifest.webmanifest` | Ícones das clínicas e do painel; permitem instalar o CMA 360 na tela inicial do celular. |
 | `cma360-ponte.js` | Liga a página ao Supabase: login, leitura e gravação dos documentos, tempo real, arquivos e downloads. Substitui o `window.claude` do Claude. |
-| `config.js` | Endereço do Supabase do Avelar e a chave **pública** (publicável). |
+| `config.js` | Endereço do Supabase do Avelar e a chave **pública** (publicável); lista de sistemas da tela de entrada (`CMA360_SISTEMAS`). |
 | `vendor/supabase-2.120.0.js` | Biblioteca oficial do Supabase para o navegador (cópia fixa, sem depender de CDN). |
 | `vercel.json` | Publicação na Vercel. |
 
@@ -26,6 +28,18 @@ Tudo fica na tabela `public.cma360_docs` do Supabase do Avelar (projeto
 A Edge Function `cma360-sincronizar` traz do Vitta Link, a cada 15 minutos, os
 atendimentos, contratos e mensalidades do CMA+, o CRM e a agenda (paciente só
 como código). Esses registros chegam só para leitura no painel.
+
+### Tela de entrada
+
+"Onde você quer entrar?" mostra um ícone por sistema: Neuropsiquiatria, Centro
+Médico Avelar e CMA 360. Os dois primeiros são atalhos para o sistema de cada
+clínica, que tem banco e login próprios; o CMA 360 só tem dados do Avelar.
+A escolha vale para a aba; "Trocar de sistema", no menu, abre os outros.
+
+### Modo demonstração
+
+Em Configurações gerais. Todas as telas passam a mostrar dados fictícios e a
+ponte recusa qualquer gravação (`window.cma360Demo`) até ele ser desligado.
 
 ### Quem entra
 
