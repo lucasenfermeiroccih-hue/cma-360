@@ -274,6 +274,11 @@
       if (error) throw erro(error);
       return { id: caminho, url: "/_blob/" + caminho };
     },
+    async links(ids) { // miniaturas: links temporários de uma hora
+      if (!ids.length) return {};
+      const { data } = await sb.storage.from(PASTA).createSignedUrls(ids, 3600);
+      return Object.fromEntries((data || []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
+    },
   };
   // A página abre arquivos por "/_blob/<id>": aqui isso vira um link temporário do Storage.
   document.addEventListener("click", async (ev) => {
@@ -287,6 +292,67 @@
     if (janela) janela.location = data.signedUrl; else window.location = data.signedUrl;
   }, true);
 
+  /* ------------------- sistema da clínica: conversas e funis de verdade */
+  // Nada é copiado para o painel: cada chamada vai com a conta da própria pessoa, e o banco e as
+  // funções do sistema decidem o que ela pode ver e fazer (as mesmas regras de lá).
+  const dado = ({ data, error }) => { if (error) throw erro(error); return data; };
+  const vitta = {
+    sistema: cfg.sistema,
+    conversas: async ({ filtro, busca, limite, conversa } = {}) => dado(await sb.rpc("cma360_conversas", { p_filtro: filtro || "todas", p_busca: busca || "", p_limite: limite || 60, p_conversa: conversa || null })),
+    async caixa(acao, corpo) {
+      if (!["historico", "agendadas"].includes(acao)) naoNaDemonstracao();
+      const { data, error } = await sb.functions.invoke("ia-caixa", { body: { acao, ...corpo } });
+      if (error) {
+        let texto = ""; const resp = error.context;
+        try { texto = (await resp.json()).erro || ""; } catch (e) {}
+        throw Object.assign(new Error(texto || "O sistema da clínica não respondeu. Tente de novo."), { code: resp && resp.status === 403 ? "permission_denied" : "" });
+      }
+      if (data && data.erro) throw new Error(data.erro);
+      return data;
+    },
+    async apoio() {
+      const { uid } = await acesso;
+      const ler = async (q) => { const r = await q; return r.error ? [] : r.data || []; };
+      const pode = async (chave) => { const r = await sb.rpc("crm_pode", { uid, chave }); return r.data === true; };
+      const [departamentos, atendentes, rapidas, config, funis, etapas, tags, motivos, mover, contatos] = await Promise.all([
+        ler(sb.from("crm_departamentos").select("id,nome,cor,ativo").order("nome")), ler(sb.rpc("caixa_atendentes_lista")), ler(sb.from("caixa_mensagens_rapidas").select("id,atalho,texto").order("atalho")),
+        ler(sb.from("caixa_config").select("assinatura_obrigatoria").limit(1)), ler(sb.from("crm_funis").select("id,nome,cor,tipo,ordem,ativo").eq("ativo", true).order("ordem")), ler(sb.from("crm_etapas").select("id,funil_id,nome,cor,ordem,chave").order("ordem")),
+        ler(sb.from("crm_tags").select("id,nome,cor")), ler(sb.from("crm_motivos_perda").select("id,nome,ativo,justificativa_obrigatoria").order("nome")), pode("crm_funis_editar"), pode("crm_contatos_editar")]);
+      return { departamentos: departamentos.filter((d) => d.ativo !== false), atendentes, rapidas, assinaturaObrigatoria: !!config[0]?.assinatura_obrigatoria, funis, etapas, tags, motivos: motivos.filter((m) => m.ativo !== false), pode: { mover, contatos } };
+    },
+    resumo: async (funil) => dado(await sb.rpc("crm_resumo_funil", { p_funil: funil })) || [],
+    async negocios({ etapa, funil, busca, fechados, de = 0, quantos = 25 }) {
+      let q = sb.from("crm_negocios").select(NEGOCIO.replace("CONTATO", busca ? "crm_contatos!inner" : "crm_contatos"));
+      if (etapa) q = q.eq("etapa_id", etapa); if (funil) q = q.eq("funil_id", funil);
+      q = fechados ? q.in("status", ["ganho", "perdido"]).gte("fechado_em", new Date(Date.now() - 7 * 864e5).toISOString()) : q.eq("status", "aberto");
+      if (busca) { const d = busca.replace(/\D/g, ""); q = d.length >= 4 && !/[a-z]/i.test(busca) ? q.ilike("contato.telefone", `%${d}%`) : q.ilike("contato.nome", `%${busca}%`); }
+      return dado(await q.order(fechados ? "fechado_em" : "posicao", { ascending: false }).range(de, de + quantos - 1)) || [];
+    },
+    async mudarNegocio(id, patch) { naoNaDemonstracao(); const r = dado(await sb.from("crm_negocios").update(patch).eq("id", id).select("id")); if (!r || !r.length) throw Object.assign(new Error("Sua conta não pode alterar este funil."), { code: "permission_denied" }); },
+    async ficha({ contato, paciente, telefone }) {
+      let c = null; const campos = "id,nome,telefone,email,paciente_id,origem,observacoes,criado_em,tags:crm_contato_tags(tag_id)";
+      if (contato) c = dado(await sb.from("crm_contatos").select(campos).eq("id", contato).maybeSingle());
+      else if (telefone) { let d = telefone.replace(/\D/g, ""); if (/^55\d{10,11}$/.test(d)) d = d.slice(2); c = (dado(await sb.from("crm_contatos").select(campos).eq("telefone", d).limit(1)) || [])[0] || null; }
+      const pac = paciente || c?.paciente_id, vazio = { data: [] };
+      const [negocios, atividades, consultas] = await Promise.all([
+        c ? sb.from("crm_negocios").select("id,titulo,valor,status,funil_id,etapa_id,entrou_na_etapa_em,criado_em").eq("contato_id", c.id).order("criado_em", { ascending: false }).limit(8) : vazio,
+        c ? sb.from("crm_atividades").select("id,tipo,texto,vence_em,concluida,criado_em").eq("contato_id", c.id).order("criado_em", { ascending: false }).limit(12) : vazio,
+        pac ? sb.from("agendamentos").select("id,inicio,status,profissional:profissionais(nome)").eq("paciente_id", pac).order("inicio", { ascending: false }).limit(6) : vazio]);
+      return { contato: c, negocios: negocios.data || [], atividades: atividades.data || [], consultas: consultas.data || [] };
+    },
+    async anotar({ contato, negocio, tipo, texto, vence }) { const { uid } = await acesso; naoNaDemonstracao(); dado(await sb.from("crm_atividades").insert({ contato_id: contato, negocio_id: negocio || null, tipo, texto, vence_em: vence || null, autor: uid })); },
+    async concluir(id, sim) { naoNaDemonstracao(); dado(await sb.from("crm_atividades").update({ concluida: sim }).eq("id", id)); },
+    async tag(contato, tag, por) { naoNaDemonstracao(); dado(await (por ? sb.from("crm_contato_tags").insert({ contato_id: contato, tag_id: tag }) : sb.from("crm_contato_tags").delete().eq("contato_id", contato).eq("tag_id", tag))); },
+    async anexar(arquivo) {
+      naoNaDemonstracao();
+      if (arquivo.size > 100 * 1048576) throw new Error("O arquivo passa de 100 MB.");
+      const ext = (String(arquivo.name).match(/\.([a-z0-9]{1,6})$/i) || [, "bin"])[1].toLowerCase(), path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
+      dado(await sb.storage.from("caixa-anexos").upload(path, arquivo, { upsert: false, contentType: arquivo.type || undefined }));
+      return { path, nome: arquivo.name, mime: arquivo.type || "application/octet-stream" };
+    },
+  };
+  const NEGOCIO = "id,titulo,valor,status,origem,funil_id,etapa_id,contato_id,entrou_na_etapa_em,fechado_em,criado_em,contato:CONTATO(id,nome,telefone,email,paciente_id,origem,tags:crm_contato_tags(tag_id))";
+
   /* ------------------------------------------------ window.claude.use */
   window.claude = {
     async use(nome) {
@@ -295,6 +361,7 @@
       if (nome === "user") return fazerUser(uid, papel);
       if (nome === "downloads") return downloads;
       if (nome === "assets") return assets;
+      if (nome === "vitta") return vitta;
       return null; // "sample" (IA) e demais: indisponíveis fora do Claude
     },
   };

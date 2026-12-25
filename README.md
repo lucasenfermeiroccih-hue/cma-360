@@ -14,6 +14,8 @@ nada é misturado.
 | `estilo.css` | Design system: as mesmas cores, fontes, sombras e botões do sistema do Avelar (tema claro e escuro). |
 | `marca/`, `manifest.webmanifest` | Ícones das clínicas e do painel; permitem instalar o CMA 360 na tela inicial do celular. |
 | `cma360-ponte.js` | Liga a página ao Supabase: login, leitura e gravação dos documentos, tempo real, arquivos e downloads. Substitui o `window.claude` do Claude. |
+| `atendimento.js` | Telas **Conversas** (WhatsApp) e **Funis**. Leem e respondem pelo próprio sistema da clínica (`window.claude.use("vitta")`), com a permissão da pessoa; nada é copiado para o painel. |
+| `estudio.js` | **Estúdio de Conteúdo**: quadro do mês, calendário, montar o mês e briefing da marca (`mk_conteudos` e `mk_config/marca`). |
 | `config.js` | Uma ficha por clínica (`CMA360_CLINICAS`: Supabase, chave **pública**, marca e o que ela não usa) e as portas da tela de entrada (`CMA360_SISTEMAS`). |
 | `supabase/neuro/` | O que foi criado no banco da Neuropsiquiatria: tabelas do painel, sincronização e agendamento. |
 | `vendor/supabase-2.120.0.js` | Biblioteca oficial do Supabase para o navegador (cópia fixa, sem depender de CDN). |
@@ -47,6 +49,13 @@ novembro de 2026.
   do sistema.
 - `tributosRegra: "maior"`: vale a estimativa enquanto os tributos lançados no
   mês forem menores que ela.
+
+### Conversas e funis
+
+- A lista vem da função `cma360_conversas` (`supabase/20261225_cma360_conversas.sql`, só leitura, nas duas clínicas). A tela atualiza a cada 20 s, só quando está aberta e visível.
+- Ler e responder usa a Edge Function `ia-caixa` do sistema. Ela só aceita gestor e recepção; para outro perfil, a tela mostra a lista e explica o que falta.
+- Mover, ganhar ou perder um cartão vale no sistema e dispara as automações do funil.
+- Módulos em arquivos próprios se registram em `window.CMA360_MODULOS` e recebem do `index.html` o que usam. Uma tela com dados próprios define `VIEWS.x.vivo` para não ser redesenhada enquanto alguém digita.
 
 ### Tela de entrada
 

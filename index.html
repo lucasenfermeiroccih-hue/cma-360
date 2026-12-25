@@ -3,6 +3,8 @@
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="config.js"></script>
 <script src="cma360-ponte.js"></script>
+<script src="atendimento.js"></script>
+<script src="estudio.js"></script>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>CMA 360</title>
 <link rel="icon" href="/marca/cma360.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/marca/icone-180.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#165B5A">
@@ -4450,6 +4452,7 @@ const ico = (k) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" 
 function montarNav() { return gMontarNav(); }
 document.title = "CMA 360 · " + (CL.curto || CL.nome); $("clNome").textContent = CL.nome; document.querySelectorAll("[data-marca]").forEach(i => { i.src = CL.marca || i.src; });
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (!b) return; irPara(b.dataset.t); });
+const K = {}; // ver "Módulos em arquivos próprios", no fim
 let renderPend = false;
 function render() {
   if (renderPend) return; renderPend = true;
@@ -4464,6 +4467,7 @@ function render() {
     $("filters").hidden = !ativos.length;
     $("fResumo").textContent = [ativos.includes("de") || ativos.includes("ate") ? periodoTxt(ativos.includes("de") ? periodo() : { de: S.filtros.ate, ate: S.filtros.ate }) : "", S.filtros.prof, S.filtros.grupo, S.filtros.mod].filter(Boolean).join(" · ");
     const fn = VIEWS[S.tab]; const v = $("view");
+    if (fn?.vivo && fn.vivo(v)) return; // tela com dados próprios (conversas, funis): não redesenha por cima de quem está digitando
     try { v.innerHTML = ""; fn(v); const h = v.querySelector("h1"); if (h) { h.insertAdjacentHTML("afterbegin", `<span class="cubo">${ico(S.tab)}</span>`); v.style.setProperty("--cubo", `var(--${COR_GRUPO[grupoDe(S.tab).k] || "brand"})`); } if (S.gDemo && !v.querySelector(".demo-banner")) v.insertAdjacentHTML("afterbegin", bannerG()); } catch (e) { console.error(e); v.innerHTML = `<div class="notice">Esta área não pôde ser exibida por um erro de cálculo. Os dados não foram alterados. Detalhe técnico: ${esc(e.message)}</div>`; }
   });
 }
@@ -5304,10 +5308,10 @@ async function iniciar() {
 }
 
 /* ===== Módulo Marketing e Relacionamento — infraestrutura, visão geral, planejamento, campanhas, anúncios e páginas ===== */
-const MK_AREAS = [["mk_geral", "Visão Geral"], ["mk_plan", "Planejamento e Metas"], ["mk_camp", "Campanhas"], ["mk_crm", "CRM e Oportunidades"], ["mk_atd", "Atendimento e WhatsApp"],
-  ["mk_cal", "Calendário Editorial"], ["mk_cont", "Conteúdos e Biblioteca"], ["mk_ads", "Anúncios e Canais"], ["mk_lp", "Landing Pages e Formulários"], ["mk_rel", "Relacionamento e CMA+"],
+const MK_AREAS = [["mk_geral", "Visão Geral"], ["mk_plan", "Planejamento e Metas"], ["mk_camp", "Campanhas"], ["mk_atd", "Conversas"], ["mk_crm", "CRM e Funis"],
+  ["mk_cal", "Estúdio de Conteúdo"], ["mk_cont", "Conteúdos e Biblioteca"], ["mk_ads", "Anúncios e Canais"], ["mk_lp", "Landing Pages e Formulários"], ["mk_rel", "Relacionamento e CMA+"],
   ["mk_rep", "Reputação e Avaliações"], ["mk_orc", "Orçamento e Resultados"], ["mk_auto", "Automações"], ["mk_relat", "Relatórios"], ["mk_cfg", "Configurações e Integrações"]];
-const MK_FILTROS = { mk_geral: "de ate mkcamp mkcanal mkserv prof mkresp", mk_plan: "", mk_camp: "de ate mkcanal", mk_crm: "mkcamp mkcanal mkserv prof mkresp", mk_atd: "mkresp", mk_cal: "ate mkcanal",
+const MK_FILTROS = { mk_geral: "de ate mkcamp mkcanal mkserv prof mkresp", mk_plan: "", mk_camp: "de ate mkcanal", mk_crm: "mkcamp mkcanal mkserv prof mkresp", mk_atd: "mkresp", mk_cal: "",
   mk_cont: "mkcanal", mk_ads: "de ate mkcamp mkcanal", mk_lp: "de ate", mk_rel: "de ate", mk_rep: "de ate", mk_orc: "de ate mkcamp", mk_auto: "", mk_relat: "de ate mkcamp mkcanal", mk_cfg: "" };
 Object.assign(ICON, {
   mk_geral: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', mk_plan: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
@@ -5394,6 +5398,7 @@ async function iniciarMk(db, onErr) {
   if (S.canWrite === false) { S.tab = "mk_relat"; const sw = document.querySelector(".modsw"); if (sw) sw.hidden = true; setStatus(""); montarNav(); db.collection("mk_agregados").onSnapshot(s => { S.mk.agregados = lista(s); render(); }, onErr); render(); return; }
   for (const c of ["contatos", "oportunidades", "interacoes", "tarefas", "campanhas", "planos", "conteudos", "biblioteca", "modelos", "avaliacoes", "parceiros", "consistencia", "automacoes", "execucoes", "aprovacoes", "revisoes", "perfis", "agregados"])
     db.collection("mk_" + c).onSnapshot(s => { S.mk[c] = lista(s); marca(c); agendarAutomacoes(); render(); }, onErr);
+  db.doc("mk_config/marca").onSnapshot(s => { S.mk.marca = s.exists ? s.data() : {}; render(); }, onErr);
   db.doc("mk_config/geral").onSnapshot(s => { S.mk.config = s.exists ? s.data() : {}; render(); }, onErr);
   if (S.canEdit !== false) for (const c of ["gastos", "midia", "autorizacoes"]) db.collection("mk_" + c).onSnapshot(s => { S.mk[c] = lista(s); marca(c); render(); }, onErr);
 }
@@ -5436,8 +5441,8 @@ VIEWS.mk_geral = (v) => {
   const semResp = I.tempoResposta.semResposta || [];
   const planosMes = M.planos.filter(pl => pl.meta && pl.meta.indicador && (pl.periodo || "") >= p.de && (pl.periodo || "") <= p.ate + "-99");
   const acoes = [
-    ...semResp.length ? [["bd", `Responder ${semResp.length} contato(s) sem primeira resposta`, "Atendimento e WhatsApp"]] : [],
-    ...tarefasVenc.length ? [["wn", `${tarefasVenc.length} tarefa(s) vencida(s)`, "CRM e Oportunidades"]] : [],
+    ...semResp.length ? [["bd", `Responder ${semResp.length} contato(s) sem primeira resposta`, "Conversas"]] : [],
+    ...tarefasVenc.length ? [["wn", `${tarefasVenc.length} tarefa(s) vencida(s)`, "CRM e Funis"]] : [],
     ...camps.filter(x => x.a.decisao.startsWith("Interromper")).map(x => ["bd", `Revisar a campanha ${x.c.nome}: ${x.a.motivos[0]}`, "Campanhas"]),
     ...camps.filter(x => x.a.decisao === "Ajustar").map(x => ["wn", `Ajustar a campanha ${x.c.nome}: ${x.a.motivos[0]}`, "Campanhas"]),
     ...Q.filter(a => a.nivel === "bd").map(a => ["bd", `${a.titulo} (${a.n})`, a.acao]),
@@ -5489,7 +5494,7 @@ VIEWS.mk_plan = (v) => {
   $("plNovo").onclick = () => formPlano();
   tabela($("plLst"), [{ k: "periodo", t: "Período" }, { k: "nivel", t: "Nível" }, { k: "titulo", t: "Plano" }, { k: "objetivo", t: "Objetivo" }, { k: "meta", t: "Meta", f: x => x.meta?.indicador ? `${esc(MK_IND[x.meta.indicador] || "")}: ${nN(x.meta.valor)} <span class="pill ${x.meta.base === "histórico" ? "ok" : "wn"}">${esc(x.meta.base || "hipótese")}</span>` : "—" },
     { k: "orcamento", t: "Orçamento", n: 1, f: x => x.orcamento ? brl(x.orcamento) : "—" }, { k: "resp", t: "Responsável", f: x => esc(nomeU(x.responsavel)) }, { k: "situacao", t: "Situação", f: x => `<span class="pill nt">${esc(x.situacao)}</span>` },
-    { k: "acoes", t: "Ações", n: 1, f: x => `${(x.acoes || []).filter(a => a.status === "Concluída").length}/${(x.acoes || []).length}` }], rows, { onRow: detalhePlano, empty: "Nenhum plano. Comece pelo plano mensal de novembro (abertura)." });
+    { k: "acoes", t: "Ações", n: 1, f: x => `${(x.acoes || []).filter(a => a.status === "Concluída").length}/${(x.acoes || []).length}` }], rows, { onRow: detalhePlano, empty: "Nenhum plano ainda. Comece pelo plano do próximo mês." });
   const mesAlvo = E.addMes(hoje.slice(0, 7), 1), ind = ["novosContatos", "agendamentos", "consultasRealizadas", ...(CLUBE ? ["adesoesCma"] : [])];
   tabela($("plBase"), [{ k: "ind", t: "Indicador", f: x => esc(MK_IND[x.ind]) }, { k: "valor", t: `Sugestão para ${mesNome(mesAlvo)}`, n: 1, f: x => nN(x.s.valor) }, { k: "base", t: "Base", f: x => `<span class="pill ${x.s.base === "histórico" ? "ok" : x.s.base === "hipótese" ? "wn" : "nt"}">${esc(x.s.base)}</span>` }, { k: "det", t: "Detalhe", f: x => `<span class="wrap">${esc(x.s.detalhe)}</span>` }],
     ind.map(i => ({ ind: i, s: MK.sugerirMeta(M, FS(), i, mesAlvo) })), { search: false });
@@ -5705,12 +5710,13 @@ function opsFiltradas() {
   return M.oportunidades.filter(o => (!f.servico || o.servico === f.servico) && (!f.profissional || o.profissional === f.profissional) && (!f.responsavel || o.responsavel === f.responsavel)
     && ((!f.campanhaId && !f.canal) || (() => { const a = MK.atribuir(M, contatoDe(o.contatoId), o.entradaEm); return (!f.campanhaId || a.campanhaId === f.campanhaId) && (!f.canal || a.canal === f.canal); })()));
 }
-VIEWS.mk_crm = (v) => {
+const LIM_COL = 40;
+const crmAntigo = (v, topo) => {
   const M = MKS(), funil = S.mkFunil || "agendamento", modo = S.mkModo || "quadro", et = MK.etapasDe(M, funil), dup = MK.duplicados(M);
-  const ops = opsFiltradas().filter(o => o.funil === funil), abertas = ops.filter(o => !o.encerramento), sla = cfgMk().slaRespostaMin;
+  const ops = opsFiltradas().filter(o => o.funil === funil), abertas = ops.filter(o => !o.encerramento).sort((a, b) => String(b.entradaEm).localeCompare(String(a.entradaEm))), sla = cfgMk().slaRespostaMin;
   const row = (o) => { const c = contatoDe(o.contatoId) || {}; return { ...o, nomeC: c.nome || "—", tel: c.telefone || "", canalA: MK.atribuir(M, c, o.entradaEm).canal, serv: servTxt(o), semResp: !o.primeiraRespostaEm && !o.encerramento && MK.minutos(o.entradaEm, agoraISO()) > sla }; };
   carregarNomes(ops.map(o => o.responsavel));
-  v.innerHTML = `<h1>CRM e Oportunidades</h1><p class="lead">Pessoa, oportunidade e histórico ficam separados: a mesma pessoa pode ter várias oportunidades sem contar como contato novo. O CRM não é prontuário — não registre sintomas, diagnósticos ou relatos clínicos.</p>${bannerMk()}
+  v.innerHTML = `${topo}<p class="lead">De onde veio cada interessado, por campanha e canal. O CRM não é prontuário: não registre sintomas, diagnósticos ou relatos clínicos.</p>${bannerMk()}
   <div class="toolbar" style="margin-top:12px"><button class="pri" id="crNovo" type="button">Novo interessado</button>
     <label class="help"${CLUBE ? "" : " hidden"}>Funil <select id="crFunil"><option value="agendamento">Agendamento</option><option value="cma">Adesão ao CMA+</option></select></label>
     <label class="help">Ver <select id="crModo"><option value="quadro">Quadro de etapas</option><option value="lista">Lista</option><option value="encerradas">Encerradas</option></select></label>
@@ -5720,7 +5726,8 @@ VIEWS.mk_crm = (v) => {
   $("crFunil").onchange = () => { S.mkFunil = $("crFunil").value; render(); }; $("crModo").onchange = () => { S.mkModo = $("crModo").value; render(); };
   $("crNovo").onclick = () => formEntrada(); $("crDup").onclick = telaDuplicados; $("crImp").onclick = importarContatos; $("crDist").onclick = telaDistribuicao; if ($("crExp")) $("crExp").onclick = exportarCRM;
   if (modo === "quadro") {
-    $("crArea").innerHTML = `<div class="board">${et.map(e => { const cs = abertas.filter(o => o.etapa === e).map(row); return `<div class="col"><h4><span>${esc(e)}</span><span class="pill nt">${cs.length}</span></h4>${cs.map(o => `<div class="card" data-op="${o._id}" tabindex="0"><b>${esc(o.nomeC)}</b>${o.semResp ? ' <span class="pill bd">sem resposta</span>' : ""}<div class="m">${esc(o.serv)} · ${esc(o.canalA)}</div><div class="m">${o.proximaAcao?.data ? `Próxima: ${esc(o.proximaAcao.texto || "")} em ${fmtD(o.proximaAcao.data)}` : "<span style='color:var(--warn)'>sem próxima ação</span>"} · ${esc(nomeU(o.responsavel))}</div></div>`).join("") || '<div class="help">—</div>'}</div>`; }).join("")}</div>`;
+    $("crArea").innerHTML = `<div class="board">${et.map(e => { const cs = abertas.filter(o => o.etapa === e).map(row); return `<div class="col"><h4><span>${esc(e)}</span><span class="pill nt">${cs.length}</span></h4>${cs.slice(0, S["col_" + e] || LIM_COL).map(o => `<div class="card" data-op="${o._id}" tabindex="0"><b>${esc(o.nomeC)}</b>${o.semResp ? ' <span class="pill bd">sem resposta</span>' : ""}<div class="m">${esc(o.serv)} · ${esc(o.canalA)}</div><div class="m">${o.proximaAcao?.data ? `Próxima: ${esc(o.proximaAcao.texto || "")} em ${fmtD(o.proximaAcao.data)}` : ehVitta(o) ? "Entrou " + fmtD(o.entradaEm.slice(0, 10)) : "<span style='color:var(--warn)'>sem próxima ação</span>"}${o.responsavel ? " · " + esc(nomeU(o.responsavel)) : ""}</div></div>`).join("") || '<div class="help">—</div>'}${cs.length > (S["col_" + e] || LIM_COL) ? `<button type="button" class="cv-mais" data-maiscol="${esc(e)}">Mostrar mais (${cs.length - (S["col_" + e] || LIM_COL)})</button>` : ""}</div>`; }).join("")}</div>`;
+    $("crArea").querySelectorAll("[data-maiscol]").forEach(b => b.onclick = () => { const k = "col_" + b.dataset.maiscol; S[k] = (S[k] || LIM_COL) + LIM_COL; render(); });
     $("crArea").querySelectorAll("[data-op]").forEach(el => { const go = () => detalheOp(M.oportunidades.find(o => o._id === el.dataset.op)); el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
   } else {
     const rs = (modo === "encerradas" ? ops.filter(o => o.encerramento) : abertas).map(row);
@@ -5767,6 +5774,7 @@ function detalheOp(op) {
     else B.push({ t: "Vincular contrato CMA+", f: () => formVinculoCma(op) });
     B.push({ t: "Próxima ação", f: () => formProxima(op) }, { t: "Encerrar", f: () => formEncerrar(op) });
   }
+  if (c.telefone && K.abrirConversa) B.unshift({ t: "Abrir conversa", pri: vit, f: () => K.abrirConversa({ telefone: c.telefone, nome: c.nome }) });
   B.push({ t: "Contato e preferências", f: () => formContato(c) }, { t: "Fechar", f: () => dlg.close() });
   abrir(`${c.nome || "Contato"} · ${op.funil === "cma" ? "Adesão CMA+" : "Agendamento"}`, `<dl class="meta"><dt>Etapa</dt><dd>${esc(op.encerramento ? `Encerrada: ${op.encerramento.tipo} — ${op.encerramento.motivo || ""}` : op.etapa)}</dd><dt>Serviço</dt><dd>${esc(servTxt(op))}</dd>
     <dt>Telefone</dt><dd>${esc(c.telefone || "—")}${c.email ? " · " + esc(c.email) : ""}</dd><dt>Origem</dt><dd>atribuída: <b>${esc(a.canal)}</b>${a.campanhaId ? " · " + esc(campDe(a.campanhaId)?.nome || "") : ""}${inf ? ` · informada pela pessoa: ${esc(inf)}` : ""}</dd>
@@ -5917,25 +5925,24 @@ async function exportarCRM() {
 
 /* ---------- ATENDIMENTO E WHATSAPP ---------- */
 const VARS_MODELO = "{nome} {clinica} {endereco} {telefone_clinica} {servico} {data} {hora} {profissional} {codigo}";
-VIEWS.mk_atd = (v) => {
+const atendimentoAntigo = (v, topo) => {
   const M = MKS(), sla = cfgMk().slaRespostaMin, resp = S.filtros.resp;
   const fila = M.oportunidades.filter(o => !o.encerramento && (!resp || o.responsavel === resp)).map(o => { const c = contatoDe(o.contatoId) || {}; const semR = !o.primeiraRespostaEm; const venc = o.proximaAcao?.data && o.proximaAcao.data <= hoje;
     return { ...o, nomeC: c.nome || "—", espera: MK.minutos(semR ? o.entradaEm : (o.ultimaInteracaoEm || o.entradaEm), agoraISO()), semR, venc, prio: semR ? 0 : venc ? 1 : 2 }; }).sort((a, b) => a.prio - b.prio || b.espera - a.espera);
   const minhas = M.tarefas.filter(t => t.status === "Aberta" && (t.responsavel === S.uid || (S.canEdit && !t.responsavel))).sort((a, b) => String(a.prazo).localeCompare(String(b.prazo)));
   const modelos = M.modelos.map(m => ({ ...m, ap: MK.aprovado(M, "modelo", m._id, m.versao || 1) }));
   carregarNomes(fila.map(o => o.responsavel));
-  v.innerHTML = `<h1>Atendimento e WhatsApp</h1><p class="lead">Fila por prioridade: primeiro quem ainda não recebeu resposta (meta: ${sla} min), depois próximas ações vencidas. As mensagens saem pelo <b>app WhatsApp Business</b>: o sistema prepara o texto aprovado, abre o WhatsApp e registra o envio. Nenhum envio é feito sozinho.</p>${bannerMk()}
-  <h2>Fila de contatos (${fila.length})</h2><div class="panel" id="atFila"></div>
+  const recentes = fila.filter(o => !ehVitta(o) || o.venc), doSistema = fila.length - recentes.length;
+  v.innerHTML = `${topo}<p class="lead">Tarefas da equipe, mensagens prontas e interessados registrados à mão. Quem fala pelo WhatsApp da clínica está na aba <b>WhatsApp</b>.</p>${bannerMk()}
   <div class="grid two" style="margin-top:12px"><div class="panel"><h3>Minhas tarefas (${minhas.length})</h3><div id="atTar"></div></div>
-  <div class="panel"><h3>Modelos de mensagem</h3><div class="toolbar"><button id="atNovoM" type="button">Novo modelo</button>${S.canEdit && !M.modelos.length ? '<button id="atSeed" type="button">Criar modelos iniciais</button>' : ""}</div><div id="atMod"></div></div></div>
-  <div class="panel" style="margin-top:12px"><h3>Integrações de mensagem</h3><dl class="meta"><dt>WhatsApp</dt><dd>App WhatsApp Business no celular da recepção (decisão de 08/10/2026). Envio manual, registrado aqui. A API oficial (WhatsApp Business Platform) cobra por mensagem de modelo de marketing e de utilidade fora da janela de 24 h, exige verificação da empresa e um servidor (Supabase) — ver Configurações e Integrações.</dd>
-    <dt>E-mail e SMS</dt><dd>Não configurados. O botão abre o seu aplicativo de e-mail com o texto pronto.</dd></dl></div>`;
+  <div class="panel"><h3>Mensagens prontas</h3><div class="toolbar"><button id="atNovoM" type="button">Nova mensagem pronta</button>${S.canEdit && !M.modelos.length ? '<button id="atSeed" type="button">Criar modelos iniciais</button>' : ""}</div><div id="atMod"></div></div></div>
+  <div class="panel" style="margin-top:12px"><h3>Interessados para retornar (${recentes.length})</h3><p class="help">Registrados aqui no painel ou com ação vencida${doSistema ? `. Outros ${int(doSistema)} estão nos funis do sistema` : ""}.</p><div id="atFila"></div></div>`;
   tabela($("atFila"), [{ k: "nomeC", t: "Contato", f: x => esc(x.nomeC) + (x.semR ? ' <span class="pill bd">sem resposta</span>' : x.venc ? ' <span class="pill wn">ação vencida</span>' : "") }, { k: "etapa", t: "Etapa" }, { k: "espera", t: "Esperando há", n: 1, f: x => minTxt(x.espera) }, { k: "resp", t: "Responsável", f: x => esc(nomeU(x.responsavel)) }, { k: "prox", t: "Próxima ação", f: x => x.proximaAcao?.data ? `${esc(x.proximaAcao.texto || "")} · ${fmtD(x.proximaAcao.data)}` : "—" }, { k: "b", t: "", f: x => `<button class="sm pri" data-at="${x._id}" type="button">Atender</button>` }],
-    fila, { search: true, empty: "Fila vazia." });
+    recentes, { search: true, empty: "Ninguém para retornar." });
   $("atFila").addEventListener("click", e => { const b = e.target.closest("button[data-at]"); if (b) compor(M.oportunidades.find(o => o._id === b.dataset.at)); });
   tabela($("atTar"), [{ k: "titulo", t: "Tarefa", f: x => esc(x.titulo) + (x.tipo === "alerta" ? ' <span class="pill bd">alerta</span>' : "") }, { k: "prazo", t: "Prazo", f: x => fmtDT(x.prazo) }, { k: "b", t: "", f: x => `<button class="sm" data-tf="${x._id}" type="button">Concluir</button>` }], minhas, { search: false, empty: "Nenhuma tarefa aberta." });
   $("atTar").addEventListener("click", async e => { const b = e.target.closest("button[data-tf]"); if (!b) return; const t = M.tarefas.find(x => x._id === b.dataset.tf); await gravarMk("tarefas", t._id, { status: "Concluída", concluidaEm: agoraISO(), concluidaPor: S.uid }, `Tarefa concluída: ${t.titulo}`, t); });
-  tabela($("atMod"), [{ k: "nome", t: "Modelo" }, { k: "finalidade", t: "Finalidade" }, { k: "ap", t: "Aprovação", f: x => x.ap ? '<span class="pill ok">aprovado</span>' : '<span class="pill wn">aguardando</span>' }], modelos, { search: false, onRow: detalheModelo, empty: "Nenhum modelo." });
+  tabela($("atMod"), [{ k: "nome", t: "Mensagem" }, { k: "finalidade", t: "Finalidade" }, { k: "ap", t: "Aprovação", f: x => x.ap ? '<span class="pill ok">aprovado</span>' : '<span class="pill wn">aguardando</span>' }], modelos, { search: false, onRow: detalheModelo, empty: "Nenhum modelo." });
   $("atNovoM").onclick = () => formModelo(); if ($("atSeed")) $("atSeed").onclick = criarModelosIniciais;
 };
 const MODELOS_INICIAIS = [
@@ -5965,7 +5972,7 @@ function detalheModelo(m) {
 function compor(op, modeloPref) {
   if (!op) return; const M = MKS(), c = contatoDe(op.contatoId), cf = cfgMk(), ag = (op.agendamentos || []).filter(a => ["agendado", "confirmado"].includes(a.status)).slice(-1)[0];
   const mods = M.modelos.filter(m => m.ativo !== false && MK.aprovado(M, "modelo", m._id, m.versao || 1));
-  if (!mods.length) { toast("Nenhum modelo aprovado. Crie e aprove modelos em Atendimento e WhatsApp."); return; }
+  if (!mods.length) { toast("Nenhum modelo aprovado. Crie e aprove em Conversas, aba Tarefas e modelos."); return; }
   const vars = { nome: (c?.nome || "").split(" ")[0], clinica: CL.nome, endereco: cf.endereco || "", telefone_clinica: cf.telefoneClinica || "", servico: op.servico || "", data: ag ? fmtD(ag.data) : "", hora: ag?.hora || "", profissional: ag?.profissional || op.profissional || "", codigo: campDe(op.campanhaId)?.codigo || "", link_avaliacao: cf.linkAvaliacao || "" };
   const campos = [{ id: "cM", label: "Modelo aprovado", type: "select", options: mods.map(m => ({ v: m._id, t: `${m.nome} (${m.finalidade})` })), value: modeloPref || mods[0]._id, wide: true }, { id: "cCanal", label: "Canal", type: "select", options: ["whatsapp", "email", "telefone"] },
     { id: "cTx", label: "Mensagem (pode ajustar antes de enviar)", type: "textarea", wide: true, value: "" }, { id: "cInfo", type: "info" }];
@@ -6028,31 +6035,17 @@ function revisaoClinica(ct) { const r = (S.mkDemo ? S.mkDemo.mk.revisoes : S.mk.
 function aprovGestao(ct) { const a = MKS().aprovacoes.filter(x => x.tipo === "conteudo" && x.alvoId === ct._id).sort((x, y) => String(y.em).localeCompare(String(x.em)))[0]; return a && a.decisao === "aprovado" && a.versao === (ct.versao || 1); }
 function podeAvancar(ct, para) {
   const i = FLUXO_CONT.indexOf(para);
+  if (i >= FLUXO_CONT.indexOf("Revisão") && ct.saude && !ct.revisorClinico) return "Conteúdo de saúde: escolha o revisor clínico em Todos os campos.";
   if (i >= FLUXO_CONT.indexOf("Aprovação") && ct.saude && !(revisaoClinica(ct)?.decisao === "aprovado")) return "Conteúdo de saúde: falta a revisão do profissional responsável nesta versão.";
   if (i >= FLUXO_CONT.indexOf("Programado") && !aprovGestao(ct)) return "Falta a aprovação da gestão nesta versão.";
   if (para === "Publicado" && !ct.linkPublicado) return "Informe o link publicado.";
   return "";
 }
-/* ---------- CALENDÁRIO EDITORIAL ---------- */
-VIEWS.mk_cal = (v) => {
-  const M = MKS(), mes = S.filtros.ate || hoje.slice(0, 7), canal = S.filtros.canal, modo = S.mkCalModo || "mes";
-  const itens = M.conteudos.filter(c => (!canal || c.canal === canal || cfgMk().canais.includes(canal) === false) && c.dataPrevista);
-  const ini = new Date(mes + "-01T12:00:00"), offset = ini.getDay(), diasMes = new Date(ini.getFullYear(), ini.getMonth() + 1, 0).getDate();
-  const cel = []; for (let i = 0; i < offset; i++) cel.push(null); for (let d = 1; d <= diasMes; d++) cel.push(`${mes}-${String(d).padStart(2, "0")}`);
-  const cor = (st) => ({ Publicado: "ok", Analisado: "ok", Programado: "ok", Revisão: "wn", Aprovação: "wn" }[st] || "nt");
-  v.innerHTML = `<h1>Calendário Editorial</h1><p class="lead">Conteúdos de ${esc(mesNome(mes))} por data prevista. Clique em um item para ver briefing, versões e aprovações.</p>${bannerMk()}
-  <div class="toolbar" style="margin-top:12px"><button class="pri" id="clNovo" type="button">Novo conteúdo</button><label class="help">Ver <select id="clModo"><option value="mes">Mês</option><option value="semana">Próximos 7 dias</option><option value="canal">Por canal</option></select></label></div><div id="clArea"></div>`;
-  $("clModo").value = modo; $("clModo").onchange = () => { S.mkCalModo = $("clModo").value; render(); }; $("clNovo").onclick = () => formConteudo();
-  const it = (c) => `<span class="it" data-ct="${c._id}" title="${esc(c.tema)}"><span class="pill ${cor(c.status)}" style="font-size:10.5px">${esc(c.status)}</span> ${esc(c.tema)}</span>`;
-  if (modo === "mes") $("clArea").innerHTML = `<div class="cal">${["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(d => `<div class="hd">${d}</div>`).join("")}${cel.map(d => d ? `<div class="d"><b>${+d.slice(8)}</b>${itens.filter(c => c.dataPrevista === d).map(it).join("")}</div>` : '<div class="d out"></div>').join("")}</div>`;
-  else if (modo === "semana") { const ds = Array.from({ length: 7 }, (_, i) => E.addDias(hoje, i)); $("clArea").innerHTML = `<div class="panel">${ds.map(d => `<h3>${fmtD(d)}</h3>${itens.filter(c => c.dataPrevista === d).map(it).join("") || '<div class="help">—</div>'}`).join("")}</div>`; }
-  else $("clArea").innerHTML = `<div class="board">${CANAIS_CONT.map(k => { const cs = itens.filter(c => c.canal === k && c.dataPrevista.startsWith(mes)); return `<div class="col"><h4><span>${esc(k)}</span><span class="pill nt">${cs.length}</span></h4>${cs.map(c => `<div class="card" data-ct="${c._id}">${esc(c.tema)}<div class="m">${fmtD(c.dataPrevista)} · ${esc(c.status)}</div></div>`).join("")}</div>`; }).join("")}</div>`;
-  $("clArea").querySelectorAll("[data-ct]").forEach(el => el.onclick = () => detalheConteudo(MKS().conteudos.find(c => c._id === el.dataset.ct)));
-};
+/* ---------- CALENDÁRIO EDITORIAL: agora é o Estúdio de Conteúdo (estudio.js) ---------- */
 /* ---------- CONTEÚDOS E BIBLIOTECA ---------- */
 VIEWS.mk_cont = (v) => {
   const M = MKS(), canal = S.filtros.canal, st = S.mkContSt || "";
-  const rows = M.conteudos.filter(c => (!canal || c.canal === canal) && (!st || c.status === st)).map(c => ({ ...c, rc: revisaoClinica(c), ag: aprovGestao(c) }));
+  const rows = M.conteudos.filter(c => !c.arquivado && (!canal || c.canal === canal) && (!st || c.status === st)).map(c => ({ ...c, rc: revisaoClinica(c), ag: aprovGestao(c) }));
   const minhas = M.conteudos.filter(c => c.status === "Revisão" && c.revisorClinico === S.uid && !revisaoClinica(c));
   v.innerHTML = `<h1>Conteúdos e Biblioteca</h1><p class="lead">Fluxo: ${FLUXO_CONT.join(" → ")}. Conteúdo com informação de saúde só avança com a revisão do profissional responsável; tudo passa pela aprovação da gestão antes de ser programado. Publicação é feita pela equipe, na plataforma.</p>${bannerMk()}
   ${minhas.length ? `<div class="notice" style="margin-top:10px">Você tem ${minhas.length} conteúdo(s) aguardando a sua revisão clínica.</div>` : ""}
@@ -6091,8 +6084,9 @@ function formConteudo(ct) {
     { id: "kResp", label: "Responsável", type: "select", options: equipe(), value: x.responsavel || S.uid }, { id: "kRev", label: "Revisor (texto e marca)", type: "select", options: [{ v: "", t: "—" }, ...equipe()], value: x.revisor }, { id: "kRc", label: "Revisor clínico (profissional responsável)", type: "select", options: [{ v: "", t: "—" }, ...equipe()], value: x.revisorClinico },
     { id: "kD", label: "Data prevista", type: "date", value: x.dataPrevista }, { id: "kAl", type: "info" }];
   abrirForm(ct ? "Editar conteúdo" : "Novo conteúdo", campos, "Salvar", async (f) => {
-    if (f.kSa && !f.kRc) return { erro: "Conteúdo de saúde precisa de revisor clínico." };
-    if (f.kSa && f.kTx && !f.kRef.trim()) return { erro: "Informe as referências da informação de saúde." };
+    const emRevisao = FLUXO_CONT.indexOf(x.status || "Ideia") >= FLUXO_CONT.indexOf("Revisão"); // ideia nasce simples; a exigência vale da Revisão em diante
+    if (emRevisao && f.kSa && !f.kRc) return { erro: "Conteúdo de saúde precisa de revisor clínico." };
+    if (emRevisao && f.kSa && f.kTx && !f.kRef.trim()) return { erro: "Informe as referências da informação de saúde." };
     const mudouTexto = ct && (ct.texto !== f.kTx || ct.roteiro !== f.kR || ct.cta !== f.kCta), versao = ct ? (ct.versao || 1) + (mudouTexto ? 1 : 0) : 1;
     const versoes = [...(x.versoes || [])]; if (!ct || mudouTexto) versoes.push({ n: versao, texto: f.kTx, roteiro: f.kR, cta: f.kCta, em: agoraISO(), por: S.uid });
     const doc = { tema: f.kT, objetivo: f.kO, canal: f.kC, formato: f.kF, publico: f.kP, servico: f.kS, campanhaId: f.kCamp, briefing: f.kB, texto: f.kTx, roteiro: f.kR, cta: f.kCta, saude: f.kSa, referencias: f.kRef.split("\n").map(s => s.trim()).filter(Boolean),
@@ -8375,6 +8369,10 @@ function dadosDemoG() {
   return g;
 }
 
+/* Módulos em arquivos próprios (atendimento.js, estudio.js) recebem daqui o que usam do painel. */
+Object.assign(K, { S, E, MK, VIEWS, MK_FILTROS, ICON, $, esc, toast, brl, int, fmtD, fmtDT, hoje, agoraISO, abrir, abrirForm, dlg, render, irPara, bannerMk, erroMsg, MKS, FS, cfgMk, CL, CLUBE, tabAtual, gravarMk, novoId, equipe, nomeU, carregarNomes, sensivel, kpi, periodoTxt,
+  crmAntigo, atendimentoAntigo, FLUXO_CONT, FORMATOS, CANAIS_CONT, podeAvancar, revisaoClinica, aprovGestao, detalheConteudo, formConteudo, formPlano, el: (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstChild; } });
+(window.CMA360_MODULOS || []).forEach(f => f(K));
 iniciar();
 })();
 </script>
