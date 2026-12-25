@@ -50,6 +50,14 @@ novembro de 2026.
 - `tributosRegra: "maior"`: vale a estimativa enquanto os tributos lançados no
   mês forem menores que ela.
 
+### Aplicativo no computador
+
+A tela de entrada se instala como aplicativo (`manifest.webmanifest`): botão na própria tela, menu do Chrome, ou Safari → Arquivo → Adicionar ao Dock. O botão direito no ícone abre cada sistema direto (`/?abrir=neuro`, `avelar`, `g-neuro`, `g-avelar`).
+
+### Versão e atualização
+
+O aplicativo instalado abre este mesmo endereço: publicar em `main` já atualiza todos. A Vercel grava `versao.json` a cada publicação e `versao.js` mostra a data da versão e avisa "Nova versão disponível" em quem está com a tela aberta. A atualização só acontece quando a pessoa clica, para não apagar o que ela digita.
+
 ### Conversas e funis
 
 - A lista vem da função `cma360_conversas` (`supabase/20261225_cma360_conversas.sql`, só leitura, nas duas clínicas). A tela atualiza a cada 20 s, só quando está aberta e visível.

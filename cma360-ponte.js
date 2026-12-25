@@ -28,6 +28,9 @@
     ler() { try { const v = sessionStorage.getItem("cma-360-porta"); return v === "1" ? "avelar" : CLINICAS[v] ? v : ""; } catch (e) { return ""; } },
     marcar(v) { try { if (v) sessionStorage.setItem("cma-360-porta", v); else sessionStorage.removeItem("cma-360-porta"); } catch (e) {} },
   };
+  // Atalhos do ícone do aplicativo (botão direito): /?abrir=<id de config.js>
+  const atalho = SISTEMAS.find((x) => x.id === new URLSearchParams(location.search).get("abrir"));
+  if (atalho?.url) location.replace(atalho.url); else if (atalho) { porta.marcar(atalho.painel); history.replaceState(null, "", "/"); }
   const cfg = window.CMA360_CLINICA = CLINICAS[porta.ler()] || CLINICAS.avelar;
   document.documentElement.dataset.clinica = cfg.id;
   // Cada painel tem banco e login próprios: trocar de clínica recarrega a página com a outra conexão.
@@ -379,11 +382,21 @@
     return cobrir(`<div class="cx"><div class="cab"><img src="${cfg.id === "avelar" ? "/marca/cma360.svg" : cfg.marca}" alt=""><h1>CMA 360</h1><p>Gestão · ${cfg.nome}</p></div>${html}</div>`, "Entrar no CMA 360");
   }
   function fecharTela() { if (caixa) { caixa.remove(); caixa = null; const app = document.getElementById("app"); if (app) app.inert = false; } }
+  // Aplicativo no computador: o navegador instala esta página com ícone e janela próprios (manifest.webmanifest).
+  let convite = null; window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); convite = e; });
+  window.addEventListener("appinstalled", () => { convite = null; const b = document.querySelector("#cmaEntrada .instala"); if (b) b.textContent = "Instalado. Abra pelo ícone “Meus sistemas”."; });
+  const noAplicativo = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  async function instalar(ev) {
+    if (convite) { const c = convite; convite = null; c.prompt(); return; }
+    ev.currentTarget.replaceWith(el('<div class="instala-como"><b>Para instalar no computador</b><p><b>Chrome:</b> menu de três pontos (⋮) → Transmitir, salvar e compartilhar → Instalar página como app.</p><p><b>Safari:</b> menu Arquivo → Adicionar ao Dock.</p></div>'));
+  }
   function telaEscolha() {
     const botao = (x) => { const dentro = `<img src="${x.icone}" alt=""><b>${x.nome}</b><span>${x.texto}</span><em>Entrar</em>`, cor = `style="--c:${x.cor}"`;
       return x.painel ? `<button type="button" class="porta" ${cor} data-painel="${x.painel}">${dentro}</button>` : `<a class="porta" ${cor} href="${x.url}">${dentro}</a>`; };
     const grupos = [...new Set(SISTEMAS.map((x) => x.grupo))];
     const c = cobrir(`<div class="esc"><h1>Onde você quer entrar?</h1><p>Toque no ícone. Cada clínica pede o login dela.</p>${grupos.map((g) => `<h2>${g}</h2><div class="portas">${SISTEMAS.filter((x) => x.grupo === g).map(botao).join("")}</div>`).join("")}</div>`, "Escolha o sistema");
+    if (!noAplicativo()) { const b = el('<button type="button" class="instala">Instalar como aplicativo neste computador</button>'); b.onclick = instalar; c.querySelector(".esc").appendChild(b); }
+    else c.querySelector(".esc").appendChild(el('<p class="volta-app">Para voltar a esta tela, clique no × no alto da janela.</p>'));
     c.querySelectorAll("[data-painel]").forEach((b) => { b.onclick = () => { const id = b.dataset.painel; if (id !== cfg.id) return window.cma360Abrir(id); porta.marcar(id); conferir(); }; });
   }
 
